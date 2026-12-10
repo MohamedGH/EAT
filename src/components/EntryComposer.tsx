@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator, Coffee, Minus, Plus, Scale, Utensils, X } from 'lucide-react';
+import { Apple, Calculator, Check, ChevronDown, Coffee, Minus, Plus, Scale, Search, Sparkles, Utensils, X } from 'lucide-react';
 import type {
   CatalogItem,
   IntakeCategory,
@@ -44,22 +44,19 @@ export function EntryComposer({
 }: EntryComposerProps) {
   const [category, setCategory] = useState<IntakeCategory>('food');
   const [name, setName] = useState('');
-  const [mealMoment, setMealMoment] = useState<MealMoment>(() =>
-    getDefaultMealMomentForHour(new Date().getHours())
-  );
+  const [mealMoment, setMealMoment] = useState<MealMoment>(() => getDefaultMealMomentForHour(new Date().getHours()));
   const [dateKey, setDateKey] = useState(defaultDateKey);
   const [timeStr, setTimeStr] = useState(getCurrentTimeStr);
-  const [quantity, setQuantity] = useState<string>('1');
+  const [quantity, setQuantity] = useState('1');
   const [unitLabel, setUnitLabel] = useState('portion');
-  const [unitWeight, setUnitWeight] = useState<string>('100');
+  const [unitWeight, setUnitWeight] = useState('100');
   const [weightMode, setWeightMode] = useState<WeightMode>('auto');
-  const [manualWeight, setManualWeight] = useState<string>('100');
-  const [kcalPer100, setKcalPer100] = useState<string>('150');
+  const [manualWeight, setManualWeight] = useState('100');
+  const [kcalPer100, setKcalPer100] = useState('150');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  // Sync form when editingEntry, prefillItem, or defaultDateKey changes
   useEffect(() => {
     if (editingEntry) {
       setCategory(editingEntry.category);
@@ -79,29 +76,33 @@ export function EntryComposer({
     }
 
     if (prefillItem) {
-      setCategory(prefillItem.category);
-      setName(prefillItem.name);
+      applyCatalogItem(prefillItem, 1);
       setDateKey(defaultDateKey);
       setTimeStr(getCurrentTimeStr());
       setQuantity('1');
-      setUnitLabel(prefillItem.unitLabel);
-      setUnitWeight(String(prefillItem.defaultWeightPerUnit));
-      setWeightMode('auto');
-      setManualWeight(String(prefillItem.defaultWeightPerUnit));
-      setKcalPer100(String(prefillItem.kcalPer100));
       setErrorMsg(null);
-      setShowSuggestions(false);
       return;
     }
 
     setDateKey(defaultDateKey);
+    setTimeStr(getCurrentTimeStr());
   }, [editingEntry, prefillItem, defaultDateKey]);
 
+  useEffect(() => {
+    if (mode !== 'modal' || !isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, isOpen, onClose]);
+
   const filteredSuggestions = useMemo(() => {
-    const q = name.trim().toLowerCase();
-    const byCat = catalog.filter((c) => c.category === category);
-    if (!q) return byCat.slice(0, 8);
-    return byCat.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 8);
+    const queryText = name.trim().toLocaleLowerCase('fr');
+    return catalog
+      .filter((item) => item.category === category)
+      .filter((item) => !queryText || item.name.toLocaleLowerCase('fr').includes(queryText))
+      .slice(0, 7);
   }, [catalog, category, name]);
 
   const parsedQty = Number(quantity.replace(',', '.')) || 0;
@@ -109,7 +110,6 @@ export function EntryComposer({
   const parsedManualWeight = Number(manualWeight.replace(',', '.')) || 0;
   const parsedKcalPer100 = Number(kcalPer100.replace(',', '.'));
   const safeKcalPer100 = Number.isFinite(parsedKcalPer100) ? parsedKcalPer100 : 0;
-
   const autoWeight = computeAutoWeight(parsedQty, parsedUnitWeight);
   const { totalWeight, totalCalories } = computeEntryMetrics({
     quantity: parsedQty,
@@ -118,34 +118,41 @@ export function EntryComposer({
     manualWeight: parsedManualWeight,
     kcalPer100: safeKcalPer100,
   });
-
   const weightUnit = formatWeightUnit(category);
+  const canSubmit = name.trim().length > 0 && parsedQty > 0 && totalWeight > 0 && safeKcalPer100 >= 0;
 
-  const applyCatalogItem = (item: CatalogItem) => {
+  function applyCatalogItem(item: CatalogItem, qty = parsedQty || 1) {
     setCategory(item.category);
     setName(item.name);
     setUnitLabel(item.unitLabel);
     setUnitWeight(String(item.defaultWeightPerUnit));
     setKcalPer100(String(item.kcalPer100));
     setWeightMode('auto');
-    setManualWeight(String(computeAutoWeight(parsedQty || 1, item.defaultWeightPerUnit)));
+    setManualWeight(String(computeAutoWeight(qty, item.defaultWeightPerUnit)));
     setShowSuggestions(false);
     setErrorMsg(null);
-  };
+  }
 
   const stepQuantity = (delta: number) => {
-    const next = Math.max(0.5, Math.round((parsedQty + delta) * 2) / 2);
+    const next = Math.min(1000, Math.max(0.5, Math.round((parsedQty + delta) * 2) / 2));
     setQuantity(String(next));
-    if (weightMode === 'auto') {
-      setManualWeight(String(computeAutoWeight(next, parsedUnitWeight)));
-    }
+    if (weightMode === 'auto') setManualWeight(String(computeAutoWeight(next, parsedUnitWeight)));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setErrorMsg(null);
-    setSubmitting(true);
 
+    if (!name.trim()) {
+      setErrorMsg('Choisissez un aliment ou saisissez son nom.');
+      return;
+    }
+    if (!canSubmit) {
+      setErrorMsg('Vérifiez la quantité, le poids et les valeurs nutritionnelles.');
+      return;
+    }
+
+    setSubmitting(true);
     const payload: NewEntryPayload = {
       name: name.trim(),
       category,
@@ -153,7 +160,7 @@ export function EntryComposer({
       dateKey,
       timeStr,
       quantity: parsedQty,
-      unitLabel: unitLabel.trim() || 'portion',
+      unitLabel: unitLabel.trim() || (category === 'drink' ? 'verre' : 'portion'),
       unitWeight: parsedUnitWeight,
       weightMode,
       totalWeight,
@@ -162,9 +169,9 @@ export function EntryComposer({
     };
 
     try {
-      const err = await onSubmit(payload, editingEntry?.id);
-      if (err) {
-        setErrorMsg(err);
+      const error = await onSubmit(payload, editingEntry?.id);
+      if (error) {
+        setErrorMsg(error);
         return;
       }
 
@@ -174,7 +181,7 @@ export function EntryComposer({
         setWeightMode('auto');
         setTimeStr(getCurrentTimeStr());
       }
-      if (mode === 'modal' && onClose) onClose();
+      if (mode === 'modal') onClose?.();
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "Impossible d'enregistrer cette prise. Réessayez.");
     } finally {
@@ -185,377 +192,195 @@ export function EntryComposer({
   if (mode === 'modal' && !isOpen) return null;
 
   const formContent = (
-    <form onSubmit={handleSubmit} className="space-y-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold text-slate-900">
-          {editingEntry ? 'Modifier la prise' : 'Nouvelle prise'}
-        </h2>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.13em] text-emerald-700">
+            <Sparkles className="h-3.5 w-3.5" /> Saisie rapide
+          </div>
+          <h2 className="mt-1 font-display text-xl font-bold tracking-tight text-slate-900">
+            {editingEntry ? 'Modifier cette prise' : 'Qu’avez-vous consommé ?'}
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Choisissez un aliment, ajustez la quantité et laissez CarnetCal faire le calcul.</p>
+        </div>
         {mode === 'modal' && onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fermer le formulaire"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-5 h-5" />
+          <button type="button" onClick={onClose} aria-label="Fermer le formulaire" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900">
+            <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      {/* Category Switch */}
-      <div
-        role="group"
-        aria-label="Type de prise"
-        className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setCategory('food');
-            if (unitLabel === 'verre' || unitLabel === 'tasse') setUnitLabel('portion');
-          }}
-          aria-pressed={category === 'food'}
-          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
-            category === 'food'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Utensils className="w-4 h-4" />
-          <span>Aliment</span>
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100/80 p-1.5" role="group" aria-label="Type de prise">
+        <button type="button" onClick={() => { setCategory('food'); if (unitLabel === 'verre' || unitLabel === 'tasse') setUnitLabel('portion'); }} aria-pressed={category === 'food'} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all ${category === 'food' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+          <Utensils className="h-4 w-4" /> Aliment / plat
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setCategory('drink');
-            if (unitLabel === 'portion' || unitLabel === 'pièce') setUnitLabel('verre');
-          }}
-          aria-pressed={category === 'drink'}
-          className={`min-h-[38px] px-3 py-1.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
-            category === 'drink'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Coffee className="w-4 h-4" />
-          <span>Boisson</span>
+        <button type="button" onClick={() => { setCategory('drink'); if (unitLabel === 'portion' || unitLabel === 'pièce') setUnitLabel('verre'); }} aria-pressed={category === 'drink'} className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all ${category === 'drink' ? 'bg-white text-sky-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+          <Coffee className="h-4 w-4" /> Boisson
         </button>
       </div>
 
-      {/* Name + Catalog Suggestions */}
       <div className="relative">
-        <label htmlFor={`entry-name-${mode}`} className="block text-xs font-medium text-slate-700 mb-1">
-          {category === 'drink' ? 'Boisson' : 'Aliment ou plat'}
-        </label>
-        <input
-          id={`entry-name-${mode}`}
-          type="text"
-          value={name}
-          onFocus={() => setShowSuggestions(true)}
-          onChange={(e) => {
-            setName(e.target.value);
-            setShowSuggestions(true);
-          }}
-          placeholder={
-            category === 'drink' ? 'Ex : Eau plate, Café, Jus d’orange...' : 'Ex : Croissant, Poulet grillé, Pomme...'
-          }
-          className="w-full min-h-[40px] px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-        />
-
-        {showSuggestions && filteredSuggestions.length > 0 && (
-          <div className="mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-44 overflow-y-auto divide-y divide-slate-100">
-            {filteredSuggestions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => applyCatalogItem(item)}
-                className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors"
-              >
-                <span className="text-sm font-medium text-slate-800 truncate">{item.name}</span>
-                <span className="text-xs text-slate-500 font-mono-num shrink-0">
-                  {item.defaultWeightPerUnit} {formatWeightUnit(item.category)}/{item.unitLabel} · {item.kcalPer100} kcal/100
+        <label htmlFor={`entry-name-${mode}`} className="field-label">{category === 'drink' ? 'Quelle boisson ?' : 'Quel aliment ou plat ?'}</label>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            id={`entry-name-${mode}`}
+            type="text"
+            value={name}
+            onFocus={() => setShowSuggestions(true)}
+            onChange={(event) => { setName(event.target.value); setShowSuggestions(true); }}
+            placeholder={category === 'drink' ? 'Ex. : Eau, café, jus d’orange…' : 'Ex. : Pomme, pâtes, poulet…'}
+            autoComplete="off"
+            required
+            className="field-control pl-10 pr-4"
+          />
+        </div>
+        {showSuggestions && (
+          <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_16px_38px_rgba(15,35,23,.14)]">
+            <div className="flex items-center justify-between bg-slate-50/80 px-3.5 py-2">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{name.trim() ? 'Suggestions correspondantes' : 'Choix fréquents'}</span>
+              <button type="button" onClick={() => setShowSuggestions(false)} className="text-[10px] font-bold text-emerald-800 hover:text-emerald-950">Fermer</button>
+            </div>
+            {filteredSuggestions.length > 0 ? filteredSuggestions.map((item) => (
+              <button key={item.id} type="button" onClick={() => applyCatalogItem(item)} className="flex w-full items-center gap-3 border-t border-slate-100 px-3.5 py-2.5 text-left transition hover:bg-emerald-50/60">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.category === 'drink' ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-800'}`}>
+                  {item.category === 'drink' ? <Coffee className="h-4 w-4" /> : <Apple className="h-4 w-4" />}
                 </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold text-slate-800">{item.name}</span>
+                  <span className="mt-0.5 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {formatWeightUnit(item.category)} / {item.unitLabel}</span>
+                </span>
+                <span className="shrink-0 font-mono-num text-[10px] font-bold text-slate-600">{item.kcalPer100} kcal/100</span>
               </button>
+            )) : (
+              <div className="px-4 py-4 text-xs text-slate-500">Aucune correspondance. Vous pouvez saisir ce nom librement.</div>
+            )}
+          </div>
+        )}
+        {!showSuggestions && !editingEntry && !name && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {catalog.filter((item) => item.category === category).slice(0, 4).map((item) => (
+              <button key={item.id} type="button" onClick={() => applyCatalogItem(item)} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-slate-600 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-900">{item.name}</button>
             ))}
           </div>
         )}
-
-        {/* Quick Picks */}
-        {!showSuggestions && !editingEntry && (
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {catalog
-              .filter((c) => c.category === category)
-              .slice(0, 4)
-              .map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => applyCatalogItem(item)}
-                  className="text-xs px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors whitespace-nowrap"
-                >
-                  {item.name}
-                </button>
-              ))}
-          </div>
-        )}
       </div>
 
-      {/* Quantity & Unit Weight */}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor={`entry-qty-${mode}`} className="block text-xs font-medium text-slate-700 mb-1">
-            Nombre ({unitLabel || 'unité'})
-          </label>
-          <div className="flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden">
-            <button
-              type="button"
-              onClick={() => stepQuantity(-0.5)}
-              aria-label="Diminuer le nombre"
-              className="min-h-[40px] min-w-[38px] flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors"
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-            <input
-              id={`entry-qty-${mode}`}
-              type="number"
-              step="any"
-              min="0.01"
-              max="1000"
-              value={quantity}
-              onChange={(e) => {
-                setQuantity(e.target.value);
-                if (weightMode === 'auto') {
-                  const q = Number(e.target.value.replace(',', '.')) || 0;
-                  setManualWeight(String(computeAutoWeight(q, parsedUnitWeight)));
-                }
-              }}
-              className="w-full text-center font-mono-num text-sm font-medium text-slate-900 focus:outline-none py-1.5"
-            />
-            <button
-              type="button"
-              onClick={() => stepQuantity(0.5)}
-              aria-label="Augmenter le nombre"
-              className="min-h-[40px] min-w-[38px] flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
+      <div className="rounded-[22px] border border-slate-200 bg-gradient-to-br from-white to-slate-50/80 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <label htmlFor={`entry-qty-${mode}`} className="field-label">Quantité consommée</label>
+            <div className="text-[10px] text-slate-400">Par {unitLabel || 'unité'}</div>
+          </div>
+          <div className="flex h-12 items-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <button type="button" onClick={() => stepQuantity(-0.5)} aria-label="Diminuer la quantité" className="flex h-12 w-11 items-center justify-center text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"><Minus className="h-4 w-4" /></button>
+            <input id={`entry-qty-${mode}`} type="number" step="0.5" min="0.01" max="1000" value={quantity} onChange={(event) => { setQuantity(event.target.value); if (weightMode === 'auto') setManualWeight(String(computeAutoWeight(Number(event.target.value.replace(',', '.')) || 0, parsedUnitWeight))); }} required className="h-12 w-[72px] border-x border-slate-100 bg-transparent text-center font-mono-num text-lg font-bold text-slate-900 outline-none" />
+            <button type="button" onClick={() => stepQuantity(0.5)} aria-label="Augmenter la quantité" className="flex h-12 w-11 items-center justify-center text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"><Plus className="h-4 w-4" /></button>
           </div>
         </div>
 
-        <div>
-          <label htmlFor={`entry-unit-weight-${mode}`} className="block text-xs font-medium text-slate-700 mb-1">
-            {category === 'drink' ? 'Volume / unité (ml)' : 'Poids / unité (g)'}
-          </label>
-          <input
-            id={`entry-unit-weight-${mode}`}
-            type="number"
-            step="any"
-            min="1"
-            max="5000"
-            value={unitWeight}
-            onChange={(e) => {
-              setUnitWeight(e.target.value);
-              if (weightMode === 'auto') {
-                const uw = Number(e.target.value.replace(',', '.')) || 0;
-                setManualWeight(String(computeAutoWeight(parsedQty, uw)));
-              }
-            }}
-            className="w-full min-h-[40px] px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-mono-num text-sm text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-          />
-        </div>
-      </div>
-
-      {/* Weight Mode: Auto vs Manual */}
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
-            <Scale className="w-3.5 h-3.5 text-slate-500" />
-            <span>{category === 'drink' ? 'Volume total' : 'Poids total'}</span>
-          </span>
-          <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setWeightMode('auto')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                weightMode === 'auto' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Auto
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setWeightMode('manual');
-                setManualWeight(String(autoWeight || 100));
-              }}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                weightMode === 'manual' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Manuel
-            </button>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-white px-3 py-2.5">
+            <span className="block text-[10px] font-semibold text-slate-400">{category === 'drink' ? 'Volume estimé' : 'Poids estimé'}</span>
+            <span className="mt-1 block font-mono-num text-base font-bold text-slate-800">{totalWeight.toLocaleString('fr-FR')} <span className="text-[10px] font-semibold text-slate-400">{weightUnit}</span></span>
+          </div>
+          <div className="rounded-xl bg-emerald-50 px-3 py-2.5">
+            <span className="block text-[10px] font-semibold text-emerald-700/70">Apport estimé</span>
+            <span data-testid="computed-calories-readout" className="mt-1 block font-mono-num text-base font-bold text-emerald-900">{totalCalories.toLocaleString('fr-FR')} <span className="text-[10px] font-semibold text-emerald-700/60">kcal</span></span>
           </div>
         </div>
+        <div className="mt-3 flex items-center gap-2 text-[10px] text-slate-500">
+          <Calculator className="h-3.5 w-3.5 text-emerald-700" />
+          <span>Calcul automatique à partir de la quantité et de la valeur nutritionnelle.</span>
+        </div>
+      </div>
 
-        {weightMode === 'auto' ? (
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-slate-500 text-xs tabular-nums">
-              {parsedQty} × {parsedUnitWeight} {weightUnit}
-            </span>
-            <span
-              data-testid="computed-weight-readout"
-              className="font-mono-num font-semibold text-slate-900 tabular-nums"
-            >
-              {autoWeight} {weightUnit}
-            </span>
+      <details className="group rounded-2xl border border-slate-200 bg-white">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2 text-xs font-bold text-slate-700"><Scale className="h-4 w-4 text-slate-500" /> Ajuster les détails</span>
+          <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 border-t border-slate-100 px-4 pb-4 pt-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={`entry-unit-${mode}`} className="field-label">Unité</label>
+              <input id={`entry-unit-${mode}`} value={unitLabel} onChange={(event) => setUnitLabel(event.target.value)} maxLength={32} placeholder="portion, verre…" className="field-control" />
+            </div>
+            <div>
+              <label htmlFor={`entry-unit-weight-${mode}`} className="field-label">{category === 'drink' ? 'Volume / unité (ml)' : 'Poids / unité (g)'}</label>
+              <input id={`entry-unit-weight-${mode}`} type="number" step="any" min="1" max="5000" value={unitWeight} onChange={(event) => { setUnitWeight(event.target.value); if (weightMode === 'auto') setManualWeight(String(computeAutoWeight(parsedQty, Number(event.target.value.replace(',', '.')) || 0))); }} className="field-control font-mono-num" />
+            </div>
           </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <label htmlFor={`entry-manual-weight-${mode}`} className="sr-only">
-              Poids ou volume personnalisé
-            </label>
-            <input
-              id={`entry-manual-weight-${mode}`}
-              type="number"
-              step="any"
-              min="1"
-              max="50000"
-              value={manualWeight}
-              onChange={(e) => setManualWeight(e.target.value)}
-              className="w-full min-h-[38px] px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-mono-num text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-            />
-            <span className="text-xs font-medium text-slate-600 shrink-0">{weightUnit}</span>
+
+          <div>
+            <span className="field-label">Calcul du poids / volume total</span>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100/80 p-1">
+              <button type="button" onClick={() => setWeightMode('auto')} aria-pressed={weightMode === 'auto'} className={`min-h-9 rounded-lg text-xs font-bold transition ${weightMode === 'auto' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500'}`}>Automatique</button>
+              <button type="button" onClick={() => { setWeightMode('manual'); setManualWeight(String(autoWeight || 100)); }} aria-pressed={weightMode === 'manual'} className={`min-h-9 rounded-lg text-xs font-bold transition ${weightMode === 'manual' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500'}`}>Saisie manuelle</button>
+            </div>
+            {weightMode === 'manual' && (
+              <div className="mt-2">
+                <label htmlFor={`entry-manual-weight-${mode}`} className="field-label">Poids ou volume réel ({weightUnit})</label>
+                <input id={`entry-manual-weight-${mode}`} type="number" min="1" max="50000" step="any" value={manualWeight} onChange={(event) => setManualWeight(event.target.value)} className="field-control font-mono-num" />
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      {/* Density & Moment */}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor={`entry-kcal100-${mode}`} className="block text-xs font-medium text-slate-700 mb-1">
-            kcal / 100 {weightUnit}
-          </label>
-          <input
-            id={`entry-kcal100-${mode}`}
-            type="number"
-            step="any"
-            min="0"
-            max="950"
-            value={kcalPer100}
-            onChange={(e) => setKcalPer100(e.target.value)}
-            className="w-full min-h-[40px] px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-mono-num text-sm text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-          />
+          <div>
+            <label htmlFor={`entry-kcal100-${mode}`} className="field-label">Valeur nutritionnelle (kcal / 100 {weightUnit})</label>
+            <input id={`entry-kcal100-${mode}`} type="number" min="0" max="950" step="any" value={kcalPer100} onChange={(event) => setKcalPer100(event.target.value)} className="field-control font-mono-num" />
+            <p className="mt-1.5 text-[10px] leading-4 text-slate-400">Vous pouvez corriger cette valeur si l’étiquette ou la recette indique une autre valeur.</p>
+          </div>
         </div>
+      </details>
 
-        <div>
-          <label htmlFor={`entry-moment-${mode}`} className="block text-xs font-medium text-slate-700 mb-1">
-            Moment
-          </label>
-          <select
-            id={`entry-moment-${mode}`}
-            value={mealMoment}
-            onChange={(e) => setMealMoment(e.target.value as MealMoment)}
-            className="w-full min-h-[40px] px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
-          >
-            {Object.entries(MEAL_MOMENT_LABELS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+      <details className="group rounded-2xl border border-slate-200 bg-white">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2 text-xs font-bold text-slate-700"><Clock className="h-4 w-4 text-slate-500" /> Date et moment du repas</span>
+          <ChevronDown className="h-4 w-4 text-slate-400 transition group-open:rotate-180" />
+        </summary>
+        <div className="grid grid-cols-2 gap-3 border-t border-slate-100 px-4 pb-4 pt-3">
+          <div>
+            <label htmlFor={`entry-date-${mode}`} className="field-label">Date</label>
+            <input id={`entry-date-${mode}`} type="date" value={dateKey} onChange={(event) => setDateKey(event.target.value)} required className="field-control" />
+          </div>
+          <div>
+            <label htmlFor={`entry-time-${mode}`} className="field-label">Heure</label>
+            <input id={`entry-time-${mode}`} type="time" value={timeStr} onChange={(event) => setTimeStr(event.target.value)} required className="field-control font-mono-num" />
+          </div>
+          <div className="col-span-2">
+            <label htmlFor={`entry-moment-${mode}`} className="field-label">Moment</label>
+            <select id={`entry-moment-${mode}`} value={mealMoment} onChange={(event) => setMealMoment(event.target.value as MealMoment)} className="field-control">
+              {Object.entries(MEAL_MOMENT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </div>
         </div>
-      </div>
+      </details>
 
-      {/* Date & Time */}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor={`entry-date-${mode}`} className="block text-xs font-medium text-slate-700 mb-1">
-            Date
-          </label>
-          <input
-            id={`entry-date-${mode}`}
-            type="date"
-            value={dateKey}
-            onChange={(e) => setDateKey(e.target.value)}
-            className="w-full min-h-[40px] px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-          />
-        </div>
-        <div>
-          <label htmlFor={`entry-time-${mode}`} className="block text-xs font-medium text-slate-700 mb-1">
-            Heure
-          </label>
-          <input
-            id={`entry-time-${mode}`}
-            type="time"
-            value={timeStr}
-            onChange={(e) => setTimeStr(e.target.value)}
-            className="w-full min-h-[40px] px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-mono-num text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-          />
-        </div>
-      </div>
+      {errorMsg && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-semibold leading-5 text-rose-800">{errorMsg}</p>}
 
-      {/* Automatic Calorie Calculation Banner */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-emerald-50/80 border border-emerald-200/80 rounded-xl">
-        <div className="flex items-center gap-2 text-emerald-900">
-          <Calculator className="w-4 h-4 text-emerald-700" />
-          <span className="text-xs font-medium">Calories calculées</span>
-        </div>
-        <span
-          data-testid="computed-calories-readout"
-          className="font-mono-num text-base font-bold text-emerald-800 tabular-nums"
-        >
-          {totalCalories} kcal
-        </span>
-      </div>
-
-      {errorMsg && (
-        <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
-          {errorMsg}
-        </p>
-      )}
-
-      <div className="flex items-center gap-2 pt-0.5">
-        {editingEntry && onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition-colors"
-          >
-            Annuler
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="flex-1 min-h-[44px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 active:scale-[0.98] text-white text-sm font-medium rounded-xl transition-all"
-        >
-          {submitting
-            ? 'Enregistrement...'
-            : editingEntry
-              ? 'Mettre à jour'
-              : 'Enregistrer la prise'}
+      <div className="flex gap-2 border-t border-slate-100 pt-4">
+        {editingEntry && onClose && <button type="button" onClick={onClose} className="min-h-12 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 transition hover:bg-slate-50">Annuler</button>}
+        <button type="submit" disabled={submitting || !canSubmit} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white shadow-[0_6px_16px_rgba(29,99,61,.17)] transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-45">
+          <Check className="h-4 w-4" />
+          {submitting ? 'Enregistrement…' : editingEntry ? 'Enregistrer les modifications' : 'Ajouter à mon journal'}
         </button>
       </div>
     </form>
   );
 
-  if (mode === 'panel') {
-    return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-5">
-        {formContent}
-      </div>
-    );
-  }
+  if (mode === 'panel') return <div className="surface-card p-5">{formContent}</div>;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={editingEntry ? 'Modifier la prise' : 'Nouvelle prise'}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs sm:p-4"
+      aria-label={editingEntry ? 'Modifier la prise' : 'Ajouter une prise'}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-5"
     >
-      <div className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 max-h-[92vh] overflow-y-auto p-5 sm:p-6">
-        <div className="sm:hidden w-10 h-1.5 bg-slate-300 rounded-full mx-auto mb-4" />
+      <div className="max-h-[94dvh] w-full overflow-y-auto rounded-t-[28px] border border-white/60 bg-[#fbfdfb] p-4 shadow-[0_24px_70px_rgba(5,25,14,.28)] sm:max-w-xl sm:rounded-[28px] sm:p-6">
+        <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-slate-200 sm:hidden" />
         {formContent}
       </div>
     </div>
