@@ -74,11 +74,10 @@ export function TopBar({ activeTab, onSelectTab, onOpenQuickAdd }: TopBarProps) 
           <button
             type="button"
             onClick={onOpenQuickAdd}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-800 px-3.5 text-[13px] font-semibold text-white shadow-[0_5px_14px_rgba(29,99,61,.16)] transition-all hover:-translate-y-0.5 hover:bg-emerald-900 hover:shadow-[0_8px_18px_rgba(29,99,61,.22)] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:px-4"
+            className="hidden md:inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-800 px-3.5 text-[13px] font-semibold text-white shadow-[0_5px_14px_rgba(29,99,61,.16)] transition-all hover:-translate-y-0.5 hover:bg-emerald-900 hover:shadow-[0_8px_18px_rgba(29,99,61,.22)] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:px-4"
           >
             <Plus className="h-4 w-4" strokeWidth={2.5} />
-            <span className="hidden sm:inline">Nouvelle prise</span>
-            <span className="sm:hidden">Ajouter</span>
+            <span>Nouvelle prise</span>
           </button>
         </div>
       </div>
