@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Apple, Calculator, Check, ChevronDown, Coffee, Minus, Plus, Scale, Search, Sparkles, Utensils, X } from 'lucide-react';
+import { Apple, Calculator, Check, ChevronDown, Clock, Coffee, Minus, Plus, Scale, Search, Sparkles, Utensils, X } from 'lucide-react';
 import type {
   CatalogItem,
   IntakeCategory,
