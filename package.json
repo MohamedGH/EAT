@@ -11,7 +11,7 @@
     "lint": "eslint firestore.rules",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/utils/nutrition.test.ts",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-eat-rules \"node --test scripts/firestore-rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --config firebase.test.json --only firestore --project demo-eat-rules \"node --test scripts/firestore-rules.test.mjs\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
