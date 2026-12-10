@@ -633,7 +633,15 @@ export function useNutritionStore() {
     }
   }, []);
 
-  const allEntries = useMemo(() => [...entries, ...olderEntries], [entries, olderEntries]);
+  const allEntries = useMemo(() => {
+    // Older pages can overlap with the live first page when a new entry
+    // moves the page boundary. Keep one copy and prefer the live document.
+    const merged = new Map(olderEntries.map((entry) => [entry.id, entry]));
+    for (const entry of entries) merged.set(entry.id, entry);
+    return [...merged.values()].sort(
+      (a, b) => b.dateKey.localeCompare(a.dateKey) || b.timeStr.localeCompare(a.timeStr)
+    );
+  }, [entries, olderEntries]);
 
   return {
     authReady,
