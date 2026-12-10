@@ -22,7 +22,7 @@ export function DailySummaryBar({ summary, settings }: DailySummaryBarProps) {
           <p className="mt-0.5 text-xs text-slate-500">Vos repères de la journée</p>
         </div>
         <span className="rounded-full border border-emerald-100 bg-emerald-50/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.08em] text-emerald-800">
-          Aujourd'hui · suivi
+          Récapitulatif
         </span>
       </div>
 
