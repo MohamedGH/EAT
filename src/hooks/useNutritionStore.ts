@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   collection,
@@ -167,7 +167,6 @@ export function useNutritionStore() {
   );
 
   const lastVisibleEntryRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
-  const firstPageInitializedRef = useRef(false);
 
   const reportFirestoreError = useCallback(
     (error: unknown, operation: OperationType, path: string): string => {
@@ -220,7 +219,6 @@ export function useNutritionStore() {
     setHasMoreEntries(false);
     setLoadingMoreEntries(false);
     lastVisibleEntryRef.current = null;
-    firstPageInitializedRef.current = false;
 
     const settingsRef = doc(db, 'users', uid);
     void (async () => {
@@ -260,11 +258,10 @@ export function useNutritionStore() {
       (snapshot) => {
         const loaded = snapshot.docs.map(toIntakeEntry);
         setEntries(loaded);
-        if (!firstPageInitializedRef.current) {
-          lastVisibleEntryRef.current = snapshot.docs.at(-1) ?? null;
-          setHasMoreEntries(snapshot.docs.length === PAGE_SIZE);
-          firstPageInitializedRef.current = true;
-        }
+        // Keep the cursor aligned with the live first page. New and deleted
+        // entries can move the page boundary while the listener is active.
+        lastVisibleEntryRef.current = snapshot.docs.at(-1) ?? null;
+        setHasMoreEntries(snapshot.docs.length === PAGE_SIZE);
         setLoadingCloud(false);
       },
       (error) => {
@@ -276,8 +273,7 @@ export function useNutritionStore() {
     const itemsPath = `users/${uid}/customItems`;
     const itemsQuery = query(
       collection(db, itemsPath),
-      where('userId', '==', uid),
-      limit(100)
+      where('userId', '==', uid)
     );
 
     const unsubItems = onSnapshot(
@@ -637,6 +633,8 @@ export function useNutritionStore() {
     }
   }, []);
 
+  const allEntries = useMemo(() => [...entries, ...olderEntries], [entries, olderEntries]);
+
   return {
     authReady,
     user,
@@ -644,7 +642,7 @@ export function useNutritionStore() {
     loadingMoreEntries,
     hasMoreEntries,
     actionError,
-    entries: [...entries, ...olderEntries],
+    entries: allEntries,
     customItems,
     settings,
     loadMoreEntries,
