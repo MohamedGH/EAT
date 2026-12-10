@@ -30,6 +30,7 @@ export function JournalTimeline({
 }: JournalTimelineProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | IntakeCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const dayEntries = useMemo(() => entries.filter((entry) => entry.dateKey === dateKey), [entries, dateKey]);
   const filteredEntries = useMemo(() => {
     const queryText = searchQuery.trim().toLocaleLowerCase('fr');
@@ -181,17 +182,25 @@ export function JournalTimeline({
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <span className="font-mono-num text-[12px] font-bold text-slate-900">{entry.totalCalories.toLocaleString('fr-FR')} <span className="text-[9px] font-semibold text-slate-400">kcal</span></span>
-                          <div className="flex items-center gap-0.5 opacity-100 transition sm:opacity-60 sm:group-hover:opacity-100">
-                            <button type="button" onClick={() => onDuplicate(entry)} title="Réajouter" aria-label={`Dupliquer ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-800">
-                              <Copy className="h-3.5 w-3.5" />
-                            </button>
-                            <button type="button" onClick={() => onEdit(entry)} title="Modifier" aria-label={`Modifier ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-800">
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button type="button" onClick={() => onDelete(entry.id)} title="Supprimer" aria-label={`Supprimer ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-700">
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                          {pendingDeleteId === entry.id ? (
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <span className="text-[9px] font-bold text-rose-700">Supprimer ?</span>
+                              <button type="button" onClick={() => setPendingDeleteId(null)} className="min-h-8 rounded-lg px-2 text-[9px] font-bold text-slate-500 hover:bg-slate-100">Annuler</button>
+                              <button type="button" onClick={() => { onDelete(entry.id); setPendingDeleteId(null); }} className="min-h-8 rounded-lg bg-rose-600 px-2.5 text-[9px] font-bold text-white transition hover:bg-rose-700">Confirmer</button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-0.5 opacity-100 transition sm:opacity-60 sm:group-hover:opacity-100">
+                              <button type="button" onClick={() => onDuplicate(entry)} title="Réajouter" aria-label={`Dupliquer ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-800">
+                                <Copy className="h-3.5 w-3.5" />
+                              </button>
+                              <button type="button" onClick={() => onEdit(entry)} title="Modifier" aria-label={`Modifier ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-800">
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button type="button" onClick={() => setPendingDeleteId(entry.id)} title="Supprimer" aria-label={`Supprimer ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-700">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </li>
                     );
