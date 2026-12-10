@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Coffee, Copy, Pencil, Plus, Search, Trash2, Utensils } from 'lucide-react';
+import { Apple, Coffee, Copy, Pencil, Search, SlidersHorizontal, Sunrise, Sun, Moon, Cookie, Trash2, Utensils, X } from 'lucide-react';
 import type { IntakeCategory, IntakeEntry, MealMoment } from '../types/nutrition';
 import { formatWeightUnit, MEAL_MOMENT_LABELS } from '../utils/nutrition';
 
@@ -13,6 +13,12 @@ interface JournalTimelineProps {
 }
 
 const MOMENT_ORDER: MealMoment[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+const MOMENT_META = {
+  breakfast: { icon: Sunrise, note: 'Commencez la journée', tone: 'bg-amber-50 text-amber-700' },
+  lunch: { icon: Sun, note: 'Le repas principal', tone: 'bg-orange-50 text-orange-700' },
+  snack: { icon: Cookie, note: 'Une pause dans la journée', tone: 'bg-violet-50 text-violet-700' },
+  dinner: { icon: Moon, note: 'Terminez la journée', tone: 'bg-indigo-50 text-indigo-700' },
+} satisfies Record<MealMoment, { icon: typeof Sunrise; note: string; tone: string }>;
 
 export function JournalTimeline({
   entries,
@@ -24,187 +30,177 @@ export function JournalTimeline({
 }: JournalTimelineProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | IntakeCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
-
-  const dayEntries = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return entries
-      .filter((e) => e.dateKey === dateKey)
-      .filter((e) => (categoryFilter === 'all' ? true : e.category === categoryFilter))
-      .filter((e) => (q ? e.name.toLowerCase().includes(q) : true))
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const dayEntries = useMemo(() => entries.filter((entry) => entry.dateKey === dateKey), [entries, dateKey]);
+  const filteredEntries = useMemo(() => {
+    const queryText = searchQuery.trim().toLocaleLowerCase('fr');
+    return dayEntries
+      .filter((entry) => categoryFilter === 'all' || entry.category === categoryFilter)
+      .filter((entry) => !queryText || entry.name.toLocaleLowerCase('fr').includes(queryText))
       .sort((a, b) => a.timeStr.localeCompare(b.timeStr));
-  }, [entries, dateKey, categoryFilter, searchQuery]);
+  }, [dayEntries, categoryFilter, searchQuery]);
 
   const groupedByMoment = useMemo(() => {
     const groups: Record<MealMoment, IntakeEntry[]> = {
-      breakfast: [],
-      lunch: [],
-      snack: [],
-      dinner: [],
+      breakfast: [], lunch: [], snack: [], dinner: [],
     };
-    for (const entry of dayEntries) {
-      groups[entry.mealMoment].push(entry);
-    }
+    for (const entry of filteredEntries) groups[entry.mealMoment].push(entry);
     return groups;
-  }, [dayEntries]);
+  }, [filteredEntries]);
+
+  const foodCount = dayEntries.filter((entry) => entry.category === 'food').length;
+  const drinkCount = dayEntries.length - foodCount;
+  const totalCalories = dayEntries.reduce((sum, entry) => sum + entry.totalCalories, 0);
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('all');
+  };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-      {/* Toolbar */}
-      <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label="Filtrer par type"
-          className="inline-flex items-center p-1 bg-slate-100 rounded-xl self-start"
-        >
-          {(
-            [
-              { id: 'all', label: 'Tout' },
-              { id: 'food', label: 'Aliments' },
-              { id: 'drink', label: 'Boissons' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setCategoryFilter(tab.id)}
-              aria-pressed={categoryFilter === tab.id}
-              className={`min-h-[36px] px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                categoryFilter === tab.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+    <section className="surface-card overflow-hidden">
+      <div className="border-b border-slate-100/90 px-4 py-4 sm:px-5 sm:py-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800">
+              <Utensils className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <h2 className="font-display text-base font-bold tracking-tight text-slate-900">Journal de la journée</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Retrouvez chaque prise, classée par moment.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{dayEntries.length} prise{dayEntries.length > 1 ? 's' : ''}</span>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">{totalCalories.toLocaleString('fr-FR')} kcal</span>
+          </div>
         </div>
 
-        <div className="relative flex-1 sm:max-w-xs">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Rechercher dans le journal..."
-            aria-label="Rechercher dans le journal"
-            className="w-full min-h-[40px] pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600"
-          />
+        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Rechercher un aliment ou une boisson…"
+              aria-label="Rechercher dans le journal"
+              className="field-control pl-10 pr-10"
+            />
+            {searchQuery && (
+              <button type="button" onClick={() => setSearchQuery('')} aria-label="Effacer la recherche" className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100/80 p-1" role="group" aria-label="Filtrer par type">
+            {([
+              { id: 'all', label: 'Tout', count: dayEntries.length },
+              { id: 'food', label: 'Aliments', count: foodCount },
+              { id: 'drink', label: 'Boissons', count: drinkCount },
+            ] as const).map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                onClick={() => setCategoryFilter(filter.id)}
+                aria-pressed={categoryFilter === filter.id}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[11px] font-bold transition-all ${categoryFilter === filter.id ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+              >
+                {filter.label}
+                <span className={`rounded-md px-1.5 py-0.5 text-[9px] ${categoryFilter === filter.id ? 'bg-emerald-50 text-emerald-800' : 'bg-white/70 text-slate-400'}`}>{filter.count}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Entries List */}
-      {dayEntries.length === 0 ? (
-        <div className="p-10 text-center space-y-3">
-          <p className="text-sm font-medium text-slate-700">
-            {searchQuery || categoryFilter !== 'all'
-              ? 'Aucune prise ne correspond à ce filtre pour cette journée.'
-              : 'Aucune prise enregistrée pour cette journée.'}
+      {filteredEntries.length === 0 ? (
+        <div className="px-6 py-12 text-center sm:px-10">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[20px] bg-emerald-50 text-emerald-800">
+            {dayEntries.length === 0 ? <Apple className="h-6 w-6" /> : <SlidersHorizontal className="h-6 w-6" />}
+          </span>
+          <h3 className="mt-4 font-display text-base font-bold text-slate-900">
+            {dayEntries.length === 0 ? 'Votre journal attend sa première prise' : 'Aucun résultat'}
+          </h3>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm leading-6 text-slate-500">
+            {dayEntries.length === 0
+              ? 'Ajoutez un aliment ou une boisson. Le poids et les calories seront calculés automatiquement.'
+              : 'Aucune entrée ne correspond à ces filtres. Modifiez la recherche ou réinitialisez les filtres.'}
           </p>
-          <p className="text-xs text-slate-500">
-            Ajoutez un aliment ou une boisson pour calculer automatiquement le poids et les calories.
-          </p>
-          <button
-            type="button"
-            onClick={onOpenQuickAdd}
-            className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Ajouter une prise</span>
-          </button>
+          {dayEntries.length === 0 ? (
+            <button type="button" onClick={onOpenQuickAdd} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-900">
+              <PlusIcon /> Ajouter ma première prise
+            </button>
+          ) : (
+            <button type="button" onClick={clearFilters} className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+              <X className="h-3.5 w-3.5" /> Réinitialiser les filtres
+            </button>
+          )}
         </div>
       ) : (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-slate-100/90">
           {MOMENT_ORDER.map((moment) => {
             const list = groupedByMoment[moment];
-            if (list.length === 0) return null;
-            const momentCalories = list.reduce((sum, e) => sum + e.totalCalories, 0);
-
+            if (!list.length) return null;
+            const meta = MOMENT_META[moment];
+            const Icon = meta.icon;
+            const momentCalories = list.reduce((sum, entry) => sum + entry.totalCalories, 0);
             return (
-              <section key={moment} aria-label={MEAL_MOMENT_LABELS[moment]} className="py-3">
-                <div className="px-4 sm:px-5 py-2 flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-slate-500 tracking-tight">
-                    {MEAL_MOMENT_LABELS[moment]}
-                  </h2>
-                  <span className="font-mono-num text-xs font-medium text-slate-600 tabular-nums">
-                    {momentCalories} kcal
-                  </span>
+              <section key={moment} aria-label={MEAL_MOMENT_LABELS[moment]} className="px-4 py-4 sm:px-5">
+                <div className="mb-2.5 flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${meta.tone}`}>
+                      <Icon className="h-[17px] w-[17px]" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-800">{MEAL_MOMENT_LABELS[moment]}</h3>
+                      <p className="text-[10px] text-slate-400">{meta.note} · {list.length} élément{list.length > 1 ? 's' : ''}</p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-slate-50 px-2.5 py-1 font-mono-num text-[11px] font-bold text-slate-600">{momentCalories.toLocaleString('fr-FR')} kcal</span>
                 </div>
 
-                <ul className="divide-y divide-slate-100">
+                <ul className="space-y-1">
                   {list.map((entry) => {
+                    const isDrink = entry.category === 'drink';
+                    const ItemIcon = isDrink ? Coffee : Apple;
                     const unit = formatWeightUnit(entry.category);
                     return (
-                      <li
-                        key={entry.id}
-                        data-testid="journal-entry-row"
-                        className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                              entry.category === 'drink'
-                                ? 'bg-sky-50 text-sky-700'
-                                : 'bg-emerald-50 text-emerald-700'
-                            }`}
-                          >
-                            {entry.category === 'drink' ? (
-                              <Coffee className="w-4 h-4" />
-                            ) : (
-                              <Utensils className="w-4 h-4" />
-                            )}
-                          </div>
-
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-slate-900 truncate">
-                              {entry.name}
-                            </p>
-                            <p className="text-xs text-slate-500 truncate tabular-nums">
-                              <span>
-                                {entry.quantity} {entry.unitLabel}
-                              </span>
-                              <span aria-hidden="true"> · </span>
-                              <span>
-                                {entry.totalWeight} {unit}
-                                {entry.weightMode === 'manual' ? ' (pesé)' : ''}
-                              </span>
-                              <span aria-hidden="true"> · </span>
-                              <span>{entry.timeStr}</span>
-                            </p>
-                          </div>
+                      <li key={entry.id} data-testid="journal-entry-row" className="group flex items-center gap-3 rounded-2xl border border-transparent px-2.5 py-3 transition hover:border-slate-100 hover:bg-slate-50/80 sm:px-3">
+                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-800'}`}>
+                          <ItemIcon className="h-[18px] w-[18px]" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13px] font-bold text-slate-800">{entry.name}</p>
+                          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500">
+                            <span className="font-mono-num">{entry.timeStr}</span>
+                            <span className="text-slate-300">·</span>
+                            <span>{entry.quantity} {entry.unitLabel}</span>
+                            <span className="text-slate-300">·</span>
+                            <span>{entry.totalWeight} {unit}{entry.weightMode === 'manual' ? ' · saisi manuellement' : ''}</span>
+                          </p>
                         </div>
-
-                        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                          <span className="font-mono-num text-sm font-semibold text-slate-900 tabular-nums mr-1">
-                            {entry.totalCalories} kcal
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => onDuplicate(entry)}
-                            aria-label={`Dupliquer ${entry.name}`}
-                            title="Re-ajouter aujourd'hui"
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors"
-                          >
-                            <Copy className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onEdit(entry)}
-                            aria-label={`Modifier ${entry.name}`}
-                            title="Modifier"
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDelete(entry.id)}
-                            aria-label={`Supprimer ${entry.name}`}
-                            title="Supprimer"
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <span className="font-mono-num text-[12px] font-bold text-slate-900">{entry.totalCalories.toLocaleString('fr-FR')} <span className="text-[9px] font-semibold text-slate-400">kcal</span></span>
+                          {pendingDeleteId === entry.id ? (
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <span className="text-[9px] font-bold text-rose-700">Supprimer ?</span>
+                              <button type="button" onClick={() => setPendingDeleteId(null)} className="min-h-8 rounded-lg px-2 text-[9px] font-bold text-slate-500 hover:bg-slate-100">Annuler</button>
+                              <button type="button" onClick={() => { onDelete(entry.id); setPendingDeleteId(null); }} className="min-h-8 rounded-lg bg-rose-600 px-2.5 text-[9px] font-bold text-white transition hover:bg-rose-700">Confirmer</button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-0.5 opacity-100 transition sm:opacity-60 sm:group-hover:opacity-100">
+                              <button type="button" onClick={() => onDuplicate(entry)} title="Réajouter" aria-label={`Dupliquer ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-800">
+                                <Copy className="h-3.5 w-3.5" />
+                              </button>
+                              <button type="button" onClick={() => onEdit(entry)} title="Modifier" aria-label={`Modifier ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-800">
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button type="button" onClick={() => setPendingDeleteId(entry.id)} title="Supprimer" aria-label={`Supprimer ${entry.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-700">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </li>
                     );
@@ -215,6 +211,10 @@ export function JournalTimeline({
           })}
         </div>
       )}
-    </div>
+    </section>
   );
+}
+
+function PlusIcon() {
+  return <span aria-hidden="true" className="text-lg leading-none">+</span>;
 }

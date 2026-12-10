@@ -12,7 +12,10 @@ export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripPro
   const days: string[] = [];
   for (let i = 6; i >= 0; i--) days.push(shiftDateKey(anchor, -i));
 
-  const moveWeek = (delta: number) => onSelectDate(shiftDateKey(selectedDate, delta * 7));
+  const moveWeek = (delta: number) => {
+    const nextDate = shiftDateKey(selectedDate, delta * 7);
+    onSelectDate(delta > 0 && nextDate > todayKey ? todayKey : nextDate);
+  };
   const isToday = selectedDate === todayKey;
 
   return (
@@ -26,7 +29,7 @@ export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripPro
             <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 sm:text-[25px]">
               {formatFullFrenchDate(selectedDate, todayKey)}
             </h1>
-            {isToday && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-emerald-800">Aujourd'hui</span>}
+            {isToday && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-emerald-800">Jour actuel</span>}
           </div>
           <p className="mt-1 text-xs text-slate-500">Votre alimentation et votre hydratation, jour après jour.</p>
         </div>
@@ -78,6 +81,7 @@ export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripPro
           <span className="sr-only">Choisir une date</span>
           <input
             type="date"
+            max={todayKey}
             value={selectedDate}
             onChange={(e) => { if (e.target.value) onSelectDate(e.target.value); }}
             aria-label="Choisir une autre date"

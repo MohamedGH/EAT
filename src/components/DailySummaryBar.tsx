@@ -1,4 +1,4 @@
-import { Droplets, Scale, Utensils, Wallet } from 'lucide-react';
+import { Droplets, Flame, Scale, Utensils } from 'lucide-react';
 import type { DaySummary, UserSettings } from '../types/nutrition';
 
 interface DailySummaryBarProps {
@@ -30,7 +30,7 @@ export function DailySummaryBar({ summary, settings }: DailySummaryBarProps) {
         <article className="surface-card flex min-h-[138px] items-center justify-between gap-2 p-3.5 sm:min-h-[154px] sm:p-5">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800"><Wallet className="h-3.5 w-3.5" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800"><Flame className="h-3.5 w-3.5" /></span>
               Calories
             </div>
             <div className="mt-2 flex flex-wrap items-baseline gap-1">

@@ -46,7 +46,7 @@ jobs:
         run: bun run build
 
       - name: Install Firestore emulator test tooling
-        run: npm install --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools
+        run: npm install --legacy-peer-deps --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools
 
       - name: Firestore security regression tests
         run: bun run test:rules
