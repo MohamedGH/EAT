@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Activity, Check, Cloud, Download, Droplets, Flame, LogOut, RefreshCw, RotateCcw, ShieldCheck, Target, UploadCloud, UserRound } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { Cloud, Download, LogOut, RotateCcw, UploadCloud } from 'lucide-react';
 import type { IntakeEntry, UserSettings } from '../types/nutrition';
 import { exportEntriesToCsv } from '../utils/nutrition';
 
@@ -31,19 +31,25 @@ export function GoalsAccountView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    setCalorieGoal(String(settings.dailyCalorieGoal));
+    setHydrationGoal(String(settings.dailyHydrationGoalMl));
+  }, [settings.dailyCalorieGoal, settings.dailyHydrationGoalMl]);
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
     setStatusMsg(null);
     setErrorMsg(null);
     setSaving(true);
     try {
-      const err = await onSaveSettings({
-        dailyCalorieGoal: Number(calorieGoal) || 2000,
-        dailyHydrationGoalMl: Number(hydrationGoal) || 2000,
+      const error = await onSaveSettings({
+        dailyCalorieGoal: Number(calorieGoal),
+        dailyHydrationGoalMl: Number(hydrationGoal),
       });
-      if (err) setErrorMsg(err);
-      else setStatusMsg('Objectifs mis à jour.');
+      if (error) setErrorMsg(error);
+      else setStatusMsg('Vos objectifs ont bien été enregistrés.');
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "Impossible d'enregistrer les objectifs.");
     } finally {
@@ -52,14 +58,22 @@ export function GoalsAccountView({
   };
 
   const handleDownloadCsv = () => {
-    const csv = exportEntriesToCsv(entries);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'carnetcal-historique.csv';
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      const csv = exportEntriesToCsv(entries);
+      const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'carnetcal-historique.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setStatusMsg('Votre export CSV a été préparé.');
+      setErrorMsg(null);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Impossible de préparer l'export.");
+    }
   };
 
   const handleImport = async () => {
@@ -68,11 +82,9 @@ export function GoalsAccountView({
     setImporting(true);
     try {
       const count = await onImportLocalToCloud();
-      setStatusMsg(
-        count > 0
-          ? `${count} nouvelles prises importées. Les éléments déjà transférés ont été ignorés.`
-          : 'Aucune nouvelle prise à importer. Les données de démonstration sont exclues.'
-      );
+      setStatusMsg(count > 0
+        ? `${count} nouvelle(s) prise(s) importée(s). Les éléments déjà transférés ont été ignorés.`
+        : 'Aucune nouvelle prise à importer. Les données de démonstration sont exclues.');
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "L'import n'a pas pu être terminé. Réessayez.");
     } finally {
@@ -80,146 +92,175 @@ export function GoalsAccountView({
     }
   };
 
+  const handleAuth = async (action: 'in' | 'out') => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setAuthBusy(true);
+    try {
+      if (action === 'in') await onSignIn();
+      else await onSignOut();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "L'opération sur le compte a échoué.");
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const validGoals = Number(calorieGoal) >= 500 && Number(calorieGoal) <= 10000
+    && Number(hydrationGoal) >= 250 && Number(hydrationGoal) <= 10000;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-          Objectifs &amp; Synchronisation
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Personnalisez vos repères quotidiens et synchronisez votre historique sur tous vos appareils.
-        </p>
-      </div>
+      <header className="flex items-start gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-amber-100 text-amber-800"><Target className="h-5 w-5" /></span>
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-800">Personnalisez votre suivi</p>
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Objectifs & compte</h1>
+          <p className="mt-1 text-sm leading-6 text-slate-500">Gérez vos repères quotidiens, votre sauvegarde et vos données.</p>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Daily Goals */}
-        <form
-          onSubmit={handleSave}
-          className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4"
-        >
-          <h2 className="font-display text-lg font-semibold text-slate-900">
-            Objectifs quotidiens
-          </h2>
+      <section className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-slate-950 via-emerald-950 to-emerald-800 p-5 text-white shadow-[0_16px_38px_rgba(20,83,55,.16)] sm:p-6">
+        <div className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -right-1 -top-5 h-28 w-28 rounded-full border border-white/10" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-emerald-100"><UserRound className="h-5 w-5" /></span>
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.12em] text-emerald-50">
+                <span className={`h-1.5 w-1.5 rounded-full ${user ? 'bg-emerald-300' : 'bg-amber-300'}`} />
+                {user ? 'Synchronisation activée' : 'Mode local'}
+              </span>
+              <h2 className="mt-2 font-display text-lg font-bold">{user ? (user.displayName || 'Votre compte CarnetCal') : 'Vos données restent sur cet appareil'}</h2>
+              <p className="mt-1 max-w-lg text-xs leading-5 text-emerald-50/75">
+                {user
+                  ? user.email || 'Compte Google connecté. Votre journal est sauvegardé dans Firestore.'
+                  : 'Connectez-vous avec Google pour retrouver votre journal sur vos autres appareils.'}
+              </p>
+            </div>
+          </div>
+          {user ? (
+            <button type="button" onClick={() => void handleAuth('out')} disabled={authBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/15 disabled:opacity-50">
+              <LogOut className="h-4 w-4" /> {authBusy ? 'Déconnexion…' : 'Se déconnecter'}
+            </button>
+          ) : (
+            <button type="button" onClick={() => void handleAuth('in')} disabled={authBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-emerald-950 shadow-sm transition hover:bg-emerald-50 disabled:opacity-50">
+              <Cloud className="h-4 w-4" /> {authBusy ? 'Connexion…' : 'Synchroniser avec Google'}
+            </button>
+          )}
+        </div>
+      </section>
 
-          <div>
-            <label htmlFor="goal-calories" className="block text-xs font-medium text-slate-700 mb-1">
-              Objectif calorique (kcal / jour)
-            </label>
-            <input
-              id="goal-calories"
-              type="number"
-              step="1"
-              min="500"
-              max="10000"
-              value={calorieGoal}
-              onChange={(e) => setCalorieGoal(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-mono-num text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-            />
+      {(errorMsg || statusMsg) && (
+        <div role={errorMsg ? 'alert' : 'status'} className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-semibold leading-5 ${errorMsg ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+          {errorMsg ? <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-rose-500" /> : <Check className="mt-0.5 h-4 w-4 shrink-0" />}
+          {errorMsg || statusMsg}
+        </div>
+      )}
+
+      <div className="grid items-start gap-5 xl:grid-cols-12">
+        <form onSubmit={handleSave} className="surface-card space-y-5 p-5 sm:p-6 xl:col-span-7">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-5 w-5" /></span>
+            <div>
+              <h2 className="font-display text-base font-bold text-slate-900">Objectifs quotidiens</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Définissez les repères affichés sur votre tableau de bord.</p>
+            </div>
           </div>
 
-          <div>
-            <label htmlFor="goal-hydration" className="block text-xs font-medium text-slate-700 mb-1">
-              Objectif d&apos;hydratation (ml / jour)
-            </label>
-            <input
-              id="goal-hydration"
-              type="number"
-              step="1"
-              min="250"
-              max="10000"
-              value={hydrationGoal}
-              onChange={(e) => setHydrationGoal(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-mono-num text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+              <label htmlFor="goal-calories" className="field-label">Objectif calorique</label>
+              <div className="relative">
+                <input id="goal-calories" type="number" step="1" min="500" max="10000" required value={calorieGoal} onChange={(event) => setCalorieGoal(event.target.value)} className="field-control pr-14 font-mono-num text-lg font-bold" />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">kcal/j</span>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 500 à 10 000 kcal.</p>
+            </div>
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+              <label htmlFor="goal-hydration" className="field-label">Objectif d’hydratation</label>
+              <div className="relative">
+                <input id="goal-hydration" type="number" step="1" min="250" max="10000" required value={hydrationGoal} onChange={(event) => setHydrationGoal(event.target.value)} className="field-control pr-14 font-mono-num text-lg font-bold" />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">ml/j</span>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 250 à 10 000 ml.</p>
+            </div>
           </div>
 
-          {errorMsg && (
-            <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
-              {errorMsg}
-            </p>
-          )}
-          {statusMsg && (
-            <p className="text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-              {statusMsg}
-            </p>
-          )}
+          <div className="rounded-2xl bg-emerald-50/70 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-950"><ShieldCheck className="h-4 w-4 text-emerald-700" /> Vos repères sont personnels</div>
+            <p className="mt-1.5 text-[11px] leading-5 text-emerald-900/70">Ils servent à afficher votre progression dans CarnetCal. Ils ne constituent pas une recommandation nutritionnelle ou médicale.</p>
+          </div>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="min-h-[44px] px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-medium rounded-xl transition-colors"
-          >
-            {saving ? 'Enregistrement...' : 'Enregistrer les objectifs'}
+          <button type="submit" disabled={saving || !validGoals} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto">
+            {saving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            {saving ? 'Enregistrement…' : 'Enregistrer mes objectifs'}
           </button>
         </form>
 
-        {/* Cloud Sync & Data */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="space-y-1">
-            <h2 className="font-display text-lg font-semibold text-slate-900">
-              Sauvegarde cloud &amp; Export
-            </h2>
-            <p className="text-sm text-slate-600">
-              {user
-                ? `Connecté en tant que ${user.displayName || user.email || 'utilisateur Google'}. Vos prises sont sauvegardées automatiquement.`
-                : 'Mode local actif sur cet appareil. Connectez-vous avec Google pour synchroniser votre journal entre web et mobile.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {user ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void handleImport()}
-                  disabled={importing}
-                  className="min-h-[44px] disabled:cursor-wait disabled:opacity-60 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors"
-                >
-                  <UploadCloud className="w-4 h-4" />
-                  <span>{importing ? 'Import en cours...' : "Importer l'historique local"}</span>
+        <div className="space-y-5 xl:col-span-5">
+          <section className="surface-card overflow-hidden">
+            <div className="border-b border-slate-100 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Cloud className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="font-display text-sm font-bold text-slate-900">Sauvegarde & synchronisation</h2>
+                  <p className="mt-0.5 text-[10px] text-slate-500">{user ? 'Votre compte est connecté.' : 'Vous utilisez le stockage local.'}</p>
+                </div>
+              </div>
+            </div>
+            <div className="space-y-3 p-5">
+              {user ? (
+                <>
+                  <div className="rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">Importez les prises enregistrées localement sur cet appareil. Les doublons et les données de démonstration sont ignorés.</div>
+                  <button type="button" onClick={() => void handleImport()} disabled={importing} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-50">
+                    {importing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+                    {importing ? 'Import en cours…' : "Importer l'historique local"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => void handleAuth('in')} disabled={authBusy} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-xs font-bold text-white transition hover:bg-emerald-900 disabled:opacity-50">
+                  <Cloud className="h-4 w-4" /> {authBusy ? 'Connexion…' : 'Activer la synchronisation'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void onSignOut()}
-                  className="min-h-[44px] px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Se déconnecter</span>
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void onSignIn()}
-                className="min-h-[44px] px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors"
-              >
-                <Cloud className="w-4 h-4" />
-                <span>Synchroniser avec Google</span>
-              </button>
-            )}
-          </div>
+              )}
+              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-[10px] text-slate-400">
+                <span className="inline-flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" /> {entries.length} prises chargées</span>
+                <span>{user ? 'Cloud' : 'Sur cet appareil'}</span>
+              </div>
+            </div>
+          </section>
 
-          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleDownloadCsv}
-              className="min-h-[44px] px-4 py-2.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-800 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              <span>Télécharger CSV</span>
-            </button>
-
-            {!user && (
-              <button
-                type="button"
-                onClick={onResetDemo}
-                className="min-h-[44px] px-4 py-2.5 bg-white border border-slate-200 hover:border-slate-300 text-slate-600 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>Réinitialiser les exemples</span>
+          <section className="surface-card overflow-hidden">
+            <div className="border-b border-slate-100 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><Download className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="font-display text-sm font-bold text-slate-900">Exporter vos données</h2>
+                  <p className="mt-0.5 text-[10px] text-slate-500">Téléchargez les entrées actuellement chargées au format CSV.</p>
+                </div>
+              </div>
+            </div>
+            <div className="p-5">
+              <button type="button" onClick={handleDownloadCsv} disabled={entries.length === 0} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-violet-200 hover:bg-violet-50/50 disabled:cursor-not-allowed disabled:opacity-45">
+                <Download className="h-4 w-4" /> Télécharger l’historique CSV
               </button>
-            )}
-          </div>
+            </div>
+          </section>
+
+          {!user && (
+            <section className="rounded-2xl border border-slate-200 bg-white/75 p-4">
+              <div className="flex items-start gap-2.5">
+                <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xs font-bold text-slate-800">Données de démonstration</h2>
+                  <p className="mt-1 text-[10px] leading-5 text-slate-500">Réinitialisez le journal local et les exemples. Cette opération remplace les données locales actuelles.</p>
+                  <button type="button" onClick={() => { if (window.confirm('Réinitialiser les données de démonstration ? Les prises locales actuelles seront remplacées.')) onResetDemo(); }} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700">
+                    <RotateCcw className="h-3.5 w-3.5" /> Réinitialiser les exemples
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>
