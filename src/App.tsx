@@ -218,8 +218,8 @@ export default function App() {
                   <h2 className="font-display text-sm font-bold text-slate-900">Votre journée</h2>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-emerald-50/80 p-3">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Calories restantes</span>
-                      <p className="mt-1 font-mono-num text-xl font-bold text-emerald-950">{Math.max(0, daySummary.remainingCalories)}</p>
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">{daySummary.remainingCalories < 0 ? 'Au-dessus de l’objectif' : 'Calories restantes'}</span>
+                      <p className="mt-1 font-mono-num text-xl font-bold text-emerald-950">{Math.abs(daySummary.remainingCalories).toLocaleString('fr-FR')}</p>
                       <span className="text-[10px] text-emerald-800/70">kcal sur votre objectif</span>
                     </div>
                     <div className="rounded-2xl bg-sky-50/80 p-3">
