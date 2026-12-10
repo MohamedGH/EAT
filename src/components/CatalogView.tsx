@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Check, Coffee, Droplets, Plus, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
+import { BookOpen, Droplets, Plus, Search, Sparkles, Trash2, Utensils, X } from 'lucide-react';
 import type { CatalogItem, IntakeCategory } from '../types/nutrition';
 import type { NewCustomItemPayload } from '../hooks/useNutritionStore';
 import { computeCalories, formatWeightUnit } from '../utils/nutrition';
