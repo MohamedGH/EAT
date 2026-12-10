@@ -142,12 +142,7 @@ export default function App() {
                   dateKey={selectedDate}
                   onEdit={handleEditEntry}
                   onDuplicate={(entry) => void handleDuplicateEntry(entry)}
-                  onDelete={(id) => {
-                    const target = entries.find((entry) => entry.id === id);
-                    if (target && window.confirm(`Supprimer « ${target.name} » de votre journal ?`)) {
-                      void deleteEntry(id);
-                    }
-                  }}
+                  onDelete={(id) => void deleteEntry(id)}
                   onOpenQuickAdd={handleOpenQuickAdd}
                 />
 
