@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
 import type { CatalogItem, IntakeEntry } from './types/nutrition';
@@ -43,15 +44,17 @@ export default function App() {
     handleSignOut,
   } = useNutritionStore();
 
-  const fullCatalog = useMemo(
-    () => [...customItems, ...DEFAULT_CATALOG],
-    [customItems]
-  );
-
+  const fullCatalog = useMemo(() => [...customItems, ...DEFAULT_CATALOG], [customItems]);
   const daySummary = useMemo(
     () => summarizeDay(entries, selectedDate, settings),
     [entries, selectedDate, settings]
   );
+  const quickItems = useMemo(() => {
+    const preferredIds = ['cat_eau_plate', 'cat_pomme', 'cat_cafe_noir', 'cat_banane'];
+    return preferredIds
+      .map((id) => fullCatalog.find((item) => item.id === id))
+      .filter((item): item is CatalogItem => Boolean(item));
+  }, [fullCatalog]);
 
   const handleOpenQuickAdd = () => {
     setEditingEntry(null);
@@ -95,85 +98,138 @@ export default function App() {
     payload: NewEntryPayload,
     editingId?: string
   ): Promise<string | null> => {
-    if (editingId) {
-      return updateEntry(editingId, payload);
-    }
+    if (editingId) return updateEntry(editingId, payload);
     return addEntry(payload);
   };
 
   return (
-    <div className="min-h-screen bg-transparent text-slate-900 pb-28 md:pb-12">
-      <TopBar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onOpenQuickAdd={handleOpenQuickAdd}
-      />
+    <div className="min-h-screen bg-transparent pb-28 text-slate-900 md:pb-12">
+      <TopBar activeTab={activeTab} onSelectTab={setActiveTab} onOpenQuickAdd={handleOpenQuickAdd} />
 
-      <main className="relative mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1440px] space-y-7 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {actionError && (
-          <div
-            role="alert"
-            className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700"
-          >
-            {actionError}
+          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-800 shadow-sm">
+            <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-rose-500" />
+            <p>{actionError}</p>
           </div>
         )}
 
         {loadingCloud && (
-          <div className="px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-600">
-            Synchronisation de votre journal...
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-white/80 px-4 py-3 text-sm text-slate-600 shadow-sm" role="status">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-700/20 border-t-emerald-700" />
+            Synchronisation de votre journal…
           </div>
         )}
 
         {activeTab === 'journal' && (
-          <div className="space-y-6">
-            <DateStrip
-              selectedDate={selectedDate}
-              todayKey={todayKey}
-              onSelectDate={setSelectedDate}
-            />
-
+          <div className="space-y-7">
+            <DateStrip selectedDate={selectedDate} todayKey={todayKey} onSelectDate={setSelectedDate} />
             <DailySummaryBar summary={daySummary} settings={settings} />
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-7 xl:col-span-8">
-                <div className="space-y-3">
-                  <JournalTimeline
-                    entries={entries}
-                    dateKey={selectedDate}
-                    onEdit={handleEditEntry}
-                    onDuplicate={(entry) => void handleDuplicateEntry(entry)}
-                    onDelete={(id) => void deleteEntry(id)}
-                    onOpenQuickAdd={handleOpenQuickAdd}
-                  />
-                  {hasMoreEntries && (
-                    <div className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/75 px-4 py-4 text-center sm:flex-row sm:justify-between sm:text-left">
+            <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
+              <div className="min-w-0 space-y-4 lg:col-span-8">
+                <JournalTimeline
+                  entries={entries}
+                  dateKey={selectedDate}
+                  onEdit={handleEditEntry}
+                  onDuplicate={(entry) => void handleDuplicateEntry(entry)}
+                  onDelete={(id) => {
+                    const target = entries.find((entry) => entry.id === id);
+                    if (target && window.confirm(`Supprimer « ${target.name} » de votre journal ?`)) {
+                      void deleteEntry(id);
+                    }
+                  }}
+                  onOpenQuickAdd={handleOpenQuickAdd}
+                />
+
+                {hasMoreEntries && (
+                  <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                        <Clock3 className="h-4 w-4" />
+                      </span>
                       <div>
                         <p className="text-sm font-semibold text-slate-800">Votre historique continue</p>
-                        <p className="mt-0.5 text-xs text-slate-500">Chargez les prises plus anciennes sans ralentir l'affichage du journal.</p>
+                        <p className="mt-0.5 text-xs text-slate-500">Chargez les prises précédentes quand vous en avez besoin.</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void loadMoreEntries()}
-                        disabled={loadingMoreEntries}
-                        className="inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60"
-                      >
-                        {loadingMoreEntries ? 'Chargement...' : 'Voir les prises plus anciennes'}
-                      </button>
                     </div>
-                  )}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => void loadMoreEntries()}
+                      disabled={loadingMoreEntries}
+                      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60"
+                    >
+                      {loadingMoreEntries ? 'Chargement…' : 'Charger les anciennes prises'}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24">
-                <EntryComposer
-                  mode="panel"
-                  isOpen={true}
-                  catalog={fullCatalog}
-                  defaultDateKey={selectedDate}
-                  onSubmit={handleSubmitEntry}
-                />
-              </div>
+              <aside className="space-y-4 lg:col-span-4">
+                <section className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-800 p-5 text-white shadow-[0_16px_38px_rgba(20,83,55,.18)] sm:p-6">
+                  <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full border border-white/10" />
+                  <div className="pointer-events-none absolute -right-2 -top-2 h-24 w-24 rounded-full border border-white/10" />
+                  <div className="relative">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-emerald-50">
+                      <Sparkles className="h-3 w-3" /> CarnetCal au quotidien
+                    </span>
+                    <h2 className="mt-4 max-w-xs font-display text-xl font-bold leading-tight sm:text-2xl">Un petit geste, un meilleur suivi.</h2>
+                    <p className="mt-2 max-w-sm text-sm leading-6 text-emerald-50/80">Enregistrez vos repas et vos boissons au fil de la journée. Les quantités et les calories se calculent automatiquement.</p>
+                    <button
+                      type="button"
+                      onClick={handleOpenQuickAdd}
+                      className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-emerald-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:w-auto"
+                    >
+                      <Plus className="h-4 w-4" /> Ajouter une prise
+                    </button>
+                  </div>
+                </section>
+
+                <section className="surface-card p-5 sm:p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-sm font-bold text-slate-900">Ajout rapide</h2>
+                      <p className="mt-1 text-xs text-slate-500">Vos repères les plus pratiques</p>
+                    </div>
+                    <button type="button" onClick={() => setActiveTab('catalog')} className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:text-emerald-950">
+                      Catalogue <ArrowRight className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    {quickItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleQuickAddFromCatalog(item)}
+                        className="group min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/70"
+                      >
+                        <span className={`mb-2 flex h-8 w-8 items-center justify-center rounded-xl ${item.category === 'drink' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-800'}`}>
+                          {item.category === 'drink' ? <Droplets className="h-4 w-4" /> : <Flame className="h-4 w-4" />}
+                        </span>
+                        <span className="block truncate text-xs font-bold text-slate-800">{item.name}</span>
+                        <span className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="surface-card p-5">
+                  <h2 className="font-display text-sm font-bold text-slate-900">Votre journée</h2>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl bg-emerald-50/80 p-3">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Calories restantes</span>
+                      <p className="mt-1 font-mono-num text-xl font-bold text-emerald-950">{Math.max(0, daySummary.remainingCalories)}</p>
+                      <span className="text-[10px] text-emerald-800/70">kcal sur votre objectif</span>
+                    </div>
+                    <div className="rounded-2xl bg-sky-50/80 p-3">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-sky-700">Eau & boissons</span>
+                      <p className="mt-1 font-mono-num text-xl font-bold text-sky-950">{(daySummary.totalDrinkVolumeMl / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</p>
+                      <span className="text-[10px] text-sky-800/70">litre(s) enregistrés</span>
+                    </div>
+                  </div>
+                </section>
+              </aside>
             </div>
           </div>
         )}
@@ -213,11 +269,7 @@ export default function App() {
         )}
       </main>
 
-      <MobileBottomNav
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onOpenQuickAdd={handleOpenQuickAdd}
-      />
+      <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} onOpenQuickAdd={handleOpenQuickAdd} />
 
       <EntryComposer
         mode="modal"
