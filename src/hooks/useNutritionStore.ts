@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
   writeBatch,
+  type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import {
   auth,
@@ -36,6 +41,8 @@ const STORAGE_ENTRIES_KEY = 'carnetcal_entries_v1';
 const STORAGE_CUSTOM_ITEMS_KEY = 'carnetcal_custom_items_v1';
 const STORAGE_SETTINGS_KEY = 'carnetcal_settings_v1';
 const STORAGE_SEEDED_KEY = 'carnetcal_seeded_v1';
+const PAGE_SIZE = 300;
+const IMPORT_BATCH_SIZE = 100;
 
 function readLocalJson<T>(key: string, fallback: T): T {
   try {
@@ -51,8 +58,60 @@ function writeLocalJson<T>(key: string, value: T): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage quota errors in restricted sandboxes
+    // Storage can be unavailable or full in private browsing contexts.
   }
+}
+
+function getFriendlyError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  let detail = raw;
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed.error) detail = parsed.error;
+  } catch {
+    // The Firebase SDK may return a plain-text message.
+  }
+
+  if (/permission-denied|insufficient permissions/i.test(detail)) {
+    return "Accès refusé par Firestore. Vérifiez votre connexion et les règles de sécurité du projet.";
+  }
+  if (/unauthenticated|user-token-expired/i.test(detail)) {
+    return "Votre session a expiré. Reconnectez-vous pour continuer.";
+  }
+  if (/unavailable|offline|network|timeout/i.test(detail)) {
+    return "Le service est momentanément inaccessible. Vérifiez votre connexion puis réessayez.";
+  }
+  return "L'opération n'a pas pu être terminée. Vos données locales n'ont pas été supprimées.";
+}
+
+function toMigrationDocumentId(sourceId: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < sourceId.length; index += 1) {
+    hash ^= sourceId.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  const suffix = sourceId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 72);
+  return `local_${(hash >>> 0).toString(36)}_${suffix}`.slice(0, 128);
+}
+
+function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEntry {
+  const data = snapshot.data();
+  return {
+    id: snapshot.id,
+    userId: String(data.userId),
+    name: String(data.name),
+    category: data.category === 'drink' ? 'drink' : 'food',
+    mealMoment: data.mealMoment as IntakeEntry['mealMoment'],
+    dateKey: String(data.dateKey),
+    timeStr: String(data.timeStr),
+    quantity: Number(data.quantity),
+    unitLabel: String(data.unitLabel),
+    unitWeight: Number(data.unitWeight),
+    weightMode: data.weightMode === 'manual' ? 'manual' : 'auto',
+    totalWeight: Number(data.totalWeight),
+    kcalPer100: Number(data.kcalPer100),
+    totalCalories: Number(data.totalCalories),
+  };
 }
 
 export interface NewEntryPayload {
@@ -82,9 +141,9 @@ export function useNutritionStore() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loadingCloud, setLoadingCloud] = useState(false);
+  const [loadingMoreEntries, setLoadingMoreEntries] = useState(false);
+  const [hasMoreEntries, setHasMoreEntries] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [fatalError, setFatalError] = useState<Error | null>(null);
-
   const [entries, setEntries] = useState<IntakeEntry[]>(() => {
     const seeded = localStorage.getItem(STORAGE_SEEDED_KEY);
     if (!seeded) {
@@ -93,24 +152,37 @@ export function useNutritionStore() {
       try {
         localStorage.setItem(STORAGE_SEEDED_KEY, '1');
       } catch {
-        // ignore
+        // Ignore storage access failures.
       }
       return initial;
     }
     return readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []);
   });
-
+  const [olderEntries, setOlderEntries] = useState<IntakeEntry[]>([]);
   const [customItems, setCustomItems] = useState<CatalogItem[]>(() =>
     readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, [])
   );
-
   const [settings, setSettings] = useState<UserSettings>(() =>
     readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS)
   );
 
-  if (fatalError) {
-    throw fatalError;
-  }
+  const lastVisibleEntryRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  const reportFirestoreError = useCallback(
+    (error: unknown, operation: OperationType, path: string): string => {
+      try {
+        handleFirestoreError(error, operation, path);
+      } catch (wrapped) {
+        const message = getFriendlyError(wrapped);
+        setActionError(message);
+        return message;
+      }
+      const message = getFriendlyError(error);
+      setActionError(message);
+      return message;
+    },
+    []
+  );
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -120,7 +192,7 @@ export function useNutritionStore() {
     return unsub;
   }, []);
 
-  // Persist local mode whenever user is signed out
+  // Keep the independent local journal up to date while signed out.
   useEffect(() => {
     if (!authReady || user) return;
     writeLocalJson(STORAGE_ENTRIES_KEY, entries);
@@ -136,11 +208,17 @@ export function useNutritionStore() {
     writeLocalJson(STORAGE_SETTINGS_KEY, settings);
   }, [authReady, user, settings]);
 
-  // Subscribe to Firestore when signed in
+  // Subscribe to the newest page; older pages are loaded explicitly on demand.
   useEffect(() => {
     if (!authReady || !user) return;
+
     const uid = user.uid;
+    const entriesPath = `users/${uid}/entries`;
     setLoadingCloud(true);
+    setOlderEntries([]);
+    setHasMoreEntries(false);
+    setLoadingMoreEntries(false);
+    lastVisibleEntryRef.current = null;
 
     const settingsRef = doc(db, 'users', uid);
     void (async () => {
@@ -163,61 +241,39 @@ export function useNutritionStore() {
           });
         }
       } catch (error) {
-        try {
-          handleFirestoreError(error, OperationType.GET, `users/${uid}`);
-        } catch (wrapped) {
-          setFatalError(wrapped as Error);
-        }
+        reportFirestoreError(error, OperationType.GET, `users/${uid}`);
       }
     })();
 
-    const entriesPath = `users/${uid}/entries`;
-    const entriesQuery = query(
+    const firstPageQuery = query(
       collection(db, entriesPath),
       where('userId', '==', uid),
-      limit(300)
+      orderBy('dateKey', 'desc'),
+      orderBy('timeStr', 'desc'),
+      limit(PAGE_SIZE)
     );
 
     const unsubEntries = onSnapshot(
-      entriesQuery,
+      firstPageQuery,
       (snapshot) => {
-        const loaded: IntakeEntry[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            userId: String(data.userId),
-            name: String(data.name),
-            category: data.category === 'drink' ? 'drink' : 'food',
-            mealMoment: data.mealMoment as IntakeEntry['mealMoment'],
-            dateKey: String(data.dateKey),
-            timeStr: String(data.timeStr),
-            quantity: Number(data.quantity),
-            unitLabel: String(data.unitLabel),
-            unitWeight: Number(data.unitWeight),
-            weightMode: data.weightMode === 'manual' ? 'manual' : 'auto',
-            totalWeight: Number(data.totalWeight),
-            kcalPer100: Number(data.kcalPer100),
-            totalCalories: Number(data.totalCalories),
-          };
-        });
+        const loaded = snapshot.docs.map(toIntakeEntry);
         setEntries(loaded);
+        // Keep the cursor aligned with the live first page. New and deleted
+        // entries can move the page boundary while the listener is active.
+        lastVisibleEntryRef.current = snapshot.docs.at(-1) ?? null;
+        setHasMoreEntries(snapshot.docs.length === PAGE_SIZE);
         setLoadingCloud(false);
       },
       (error) => {
         setLoadingCloud(false);
-        try {
-          handleFirestoreError(error, OperationType.LIST, entriesPath);
-        } catch (wrapped) {
-          setFatalError(wrapped as Error);
-        }
+        reportFirestoreError(error, OperationType.LIST, entriesPath);
       }
     );
 
     const itemsPath = `users/${uid}/customItems`;
     const itemsQuery = query(
       collection(db, itemsPath),
-      where('userId', '==', uid),
-      limit(100)
+      where('userId', '==', uid)
     );
 
     const unsubItems = onSnapshot(
@@ -237,20 +293,47 @@ export function useNutritionStore() {
         });
         setCustomItems(loaded);
       },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, itemsPath);
-        } catch (wrapped) {
-          setFatalError(wrapped as Error);
-        }
-      }
+      (error) => reportFirestoreError(error, OperationType.LIST, itemsPath)
     );
 
     return () => {
       unsubEntries();
       unsubItems();
     };
-  }, [authReady, user]);
+  }, [authReady, user, reportFirestoreError]);
+
+  const loadMoreEntries = useCallback(async (): Promise<void> => {
+    if (!user || !hasMoreEntries || loadingMoreEntries || !lastVisibleEntryRef.current) return;
+
+    setLoadingMoreEntries(true);
+    setActionError(null);
+    const entriesPath = `users/${user.uid}/entries`;
+    try {
+      const nextPageQuery = query(
+        collection(db, entriesPath),
+        where('userId', '==', user.uid),
+        orderBy('dateKey', 'desc'),
+        orderBy('timeStr', 'desc'),
+        startAfter(lastVisibleEntryRef.current),
+        limit(PAGE_SIZE)
+      );
+      const snapshot = await getDocs(nextPageQuery);
+      const loaded = snapshot.docs.map(toIntakeEntry);
+      if (snapshot.docs.length > 0) {
+        lastVisibleEntryRef.current = snapshot.docs.at(-1) ?? lastVisibleEntryRef.current;
+        setOlderEntries((previous) => {
+          const merged = new Map(previous.map((entry) => [entry.id, entry]));
+          for (const entry of loaded) merged.set(entry.id, entry);
+          return [...merged.values()];
+        });
+      }
+      setHasMoreEntries(snapshot.docs.length === PAGE_SIZE);
+    } catch (error) {
+      reportFirestoreError(error, OperationType.LIST, entriesPath);
+    } finally {
+      setLoadingMoreEntries(false);
+    }
+  }, [user, hasMoreEntries, loadingMoreEntries, reportFirestoreError]);
 
   const addEntry = useCallback(
     async (payload: NewEntryPayload): Promise<string | null> => {
@@ -261,7 +344,6 @@ export function useNutritionStore() {
         name: payload.name.trim().slice(0, 120),
         unitLabel: payload.unitLabel.trim().slice(0, 32),
       };
-
       const err = validateEntryInput({ id, ...normalized });
       if (err) {
         setActionError(err);
@@ -269,8 +351,8 @@ export function useNutritionStore() {
       }
 
       if (!user) {
-        setEntries((prev) => {
-          const next = [{ id, ...normalized }, ...prev];
+        setEntries((previous) => {
+          const next = [{ id, ...normalized }, ...previous];
           writeLocalJson(STORAGE_ENTRIES_KEY, next);
           return next;
         });
@@ -288,10 +370,10 @@ export function useNutritionStore() {
         });
         return null;
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
+        return reportFirestoreError(error, OperationType.CREATE, path);
       }
     },
-    [user]
+    [user, reportFirestoreError]
   );
 
   const updateEntry = useCallback(
@@ -302,7 +384,6 @@ export function useNutritionStore() {
         name: payload.name.trim().slice(0, 120),
         unitLabel: payload.unitLabel.trim().slice(0, 32),
       };
-
       const err = validateEntryInput({ id, ...normalized });
       if (err) {
         setActionError(err);
@@ -310,8 +391,8 @@ export function useNutritionStore() {
       }
 
       if (!user) {
-        setEntries((prev) => {
-          const next = prev.map((item) => (item.id === id ? { ...item, ...normalized } : item));
+        setEntries((previous) => {
+          const next = previous.map((item) => (item.id === id ? { ...item, ...normalized } : item));
           writeLocalJson(STORAGE_ENTRIES_KEY, next);
           return next;
         });
@@ -324,20 +405,23 @@ export function useNutritionStore() {
           ...normalized,
           updatedAt: serverTimestamp(),
         });
+        setOlderEntries((previous) =>
+          previous.map((item) => (item.id === id ? { ...item, ...normalized } : item))
+        );
         return null;
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+        return reportFirestoreError(error, OperationType.UPDATE, path);
       }
     },
-    [user]
+    [user, reportFirestoreError]
   );
 
   const deleteEntry = useCallback(
     async (id: string): Promise<void> => {
       setActionError(null);
       if (!user) {
-        setEntries((prev) => {
-          const next = prev.filter((item) => item.id !== id);
+        setEntries((previous) => {
+          const next = previous.filter((item) => item.id !== id);
           writeLocalJson(STORAGE_ENTRIES_KEY, next);
           return next;
         });
@@ -347,11 +431,12 @@ export function useNutritionStore() {
       const path = `users/${user.uid}/entries/${id}`;
       try {
         await deleteDoc(doc(db, path));
+        setOlderEntries((previous) => previous.filter((item) => item.id !== id));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        reportFirestoreError(error, OperationType.DELETE, path);
       }
     },
-    [user]
+    [user, reportFirestoreError]
   );
 
   const addCustomItem = useCallback(
@@ -362,7 +447,6 @@ export function useNutritionStore() {
         name: payload.name.trim().slice(0, 120),
         unitLabel: payload.unitLabel.trim().slice(0, 32),
       };
-
       const err = validateCustomItemInput(normalized);
       if (err) {
         setActionError(err);
@@ -370,14 +454,9 @@ export function useNutritionStore() {
       }
 
       const id = generateSafeId('item');
-      const created: CatalogItem = {
-        id,
-        ...normalized,
-        isCustom: true,
-      };
-
+      const created: CatalogItem = { id, ...normalized, isCustom: true };
       if (!user) {
-        setCustomItems((prev) => [created, ...prev]);
+        setCustomItems((previous) => [created, ...previous]);
         return { error: null, item: created };
       }
 
@@ -392,27 +471,28 @@ export function useNutritionStore() {
         });
         return { error: null, item: created };
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
+        const message = reportFirestoreError(error, OperationType.CREATE, path);
+        return { error: message };
       }
     },
-    [user]
+    [user, reportFirestoreError]
   );
 
   const deleteCustomItem = useCallback(
     async (id: string): Promise<void> => {
       setActionError(null);
       if (!user) {
-        setCustomItems((prev) => prev.filter((item) => item.id !== id));
+        setCustomItems((previous) => previous.filter((item) => item.id !== id));
         return;
       }
       const path = `users/${user.uid}/customItems/${id}`;
       try {
         await deleteDoc(doc(db, path));
       } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+        reportFirestoreError(error, OperationType.DELETE, path);
       }
     },
-    [user]
+    [user, reportFirestoreError]
   );
 
   const updateSettings = useCallback(
@@ -427,8 +507,9 @@ export function useNutritionStore() {
         return "L'objectif hydrique doit être compris entre 250 et 10 000 ml.";
       }
 
+      const updated = { dailyCalorieGoal: calorieGoal, dailyHydrationGoalMl: hydrationGoal };
       if (!user) {
-        setSettings({ dailyCalorieGoal: calorieGoal, dailyHydrationGoalMl: hydrationGoal });
+        setSettings(updated);
         return null;
       }
 
@@ -438,62 +519,91 @@ export function useNutritionStore() {
           doc(db, path),
           {
             userId: user.uid,
-            dailyCalorieGoal: calorieGoal,
-            dailyHydrationGoalMl: hydrationGoal,
+            ...updated,
             updatedAt: serverTimestamp(),
           },
           { merge: true }
         );
-        setSettings({ dailyCalorieGoal: calorieGoal, dailyHydrationGoalMl: hydrationGoal });
+        setSettings(updated);
         return null;
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, path);
+        return reportFirestoreError(error, OperationType.WRITE, path);
       }
     },
-    [user]
+    [user, reportFirestoreError]
   );
 
   const importLocalEntriesToCloud = useCallback(async (): Promise<number> => {
     if (!user) return 0;
     const localEntries = readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []);
-    const toImport = localEntries.slice(0, 20);
-    if (toImport.length === 0) return 0;
+    // Seed records are demo content, not personal history: never transfer them.
+    const candidates = localEntries.filter(
+      (entry) => entry && typeof entry.id === 'string' && !entry.id.startsWith('seed_')
+    );
+    if (candidates.length === 0) return 0;
 
-    const batch = writeBatch(db);
-    for (const entry of toImport) {
-      const safeId = generateSafeId('imp');
-      const ref = doc(db, `users/${user.uid}/entries/${safeId}`);
-      batch.set(ref, {
-        id: safeId,
-        userId: user.uid,
-        name: entry.name.trim().slice(0, 120),
-        category: entry.category,
-        mealMoment: entry.mealMoment,
-        dateKey: entry.dateKey,
-        timeStr: entry.timeStr,
-        quantity: entry.quantity,
-        unitLabel: entry.unitLabel.trim().slice(0, 32),
-        unitWeight: entry.unitWeight,
-        weightMode: entry.weightMode,
-        totalWeight: entry.totalWeight,
-        kcalPer100: entry.kcalPer100,
-        totalCalories: entry.totalCalories,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
+    let importedCount = 0;
+    const path = `users/${user.uid}/entries`;
+
     try {
-      await batch.commit();
-      return toImport.length;
+      for (let offset = 0; offset < candidates.length; offset += IMPORT_BATCH_SIZE) {
+        const chunk = candidates.slice(offset, offset + IMPORT_BATCH_SIZE);
+        const prepared = chunk.map((entry) => {
+          const id = toMigrationDocumentId(entry.id);
+          const payload: NewEntryPayload = {
+            name: entry.name,
+            category: entry.category,
+            mealMoment: entry.mealMoment,
+            dateKey: entry.dateKey,
+            timeStr: entry.timeStr,
+            quantity: entry.quantity,
+            unitLabel: entry.unitLabel,
+            unitWeight: entry.unitWeight,
+            weightMode: entry.weightMode,
+            totalWeight: entry.totalWeight,
+            kcalPer100: entry.kcalPer100,
+            totalCalories: entry.totalCalories,
+          };
+          const validationError = validateEntryInput({ id, ...payload });
+          if (validationError) {
+            throw new Error(`Entrée locale invalide (${entry.id}) : ${validationError}`);
+          }
+          return { sourceId: entry.id, id, payload };
+        });
+
+        // Stable document IDs make a repeated import idempotent. Existing
+        // documents are checked before writes so their creation timestamps stay immutable.
+        const existingSnapshots = await Promise.all(
+          prepared.map((item) => getDoc(doc(db, path, item.id)))
+        );
+        const missing = prepared.filter((_, index) => !existingSnapshots[index].exists());
+        if (missing.length === 0) continue;
+
+        const batch = writeBatch(db);
+        for (const item of missing) {
+          batch.set(doc(db, path, item.id), {
+            id: item.id,
+            userId: user.uid,
+            ...item.payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        importedCount += missing.length;
+      }
+      return importedCount;
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/entries`);
+      reportFirestoreError(error, OperationType.WRITE, path);
+      throw new Error(getFriendlyError(error));
     }
-  }, [user]);
+  }, [user, reportFirestoreError]);
 
   const resetLocalDemoData = useCallback(() => {
     if (user) return;
     const fresh = createDeterministicSeedEntries(formatLocalDateKey(new Date()));
     setEntries(fresh);
+    setOlderEntries([]);
     setCustomItems([]);
     setSettings(DEFAULT_SETTINGS);
     writeLocalJson(STORAGE_ENTRIES_KEY, fresh);
@@ -506,27 +616,44 @@ export function useNutritionStore() {
     try {
       await signInWithGoogle();
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Connexion annulée.';
-      setActionError(msg);
+      setActionError(getFriendlyError(error));
     }
   }, []);
 
   const handleSignOut = useCallback(async () => {
     setActionError(null);
-    await signOutAccount();
-    setEntries(readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []));
-    setCustomItems(readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, []));
-    setSettings(readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS));
+    try {
+      await signOutAccount();
+      setEntries(readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []));
+      setOlderEntries([]);
+      setCustomItems(readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, []));
+      setSettings(readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS));
+    } catch (error) {
+      setActionError(getFriendlyError(error));
+    }
   }, []);
+
+  const allEntries = useMemo(() => {
+    // Older pages can overlap with the live first page when a new entry
+    // moves the page boundary. Keep one copy and prefer the live document.
+    const merged = new Map(olderEntries.map((entry) => [entry.id, entry]));
+    for (const entry of entries) merged.set(entry.id, entry);
+    return [...merged.values()].sort(
+      (a, b) => b.dateKey.localeCompare(a.dateKey) || b.timeStr.localeCompare(a.timeStr)
+    );
+  }, [entries, olderEntries]);
 
   return {
     authReady,
     user,
     loadingCloud,
+    loadingMoreEntries,
+    hasMoreEntries,
     actionError,
-    entries,
+    entries: allEntries,
     customItems,
     settings,
+    loadMoreEntries,
     addEntry,
     updateEntry,
     deleteEntry,

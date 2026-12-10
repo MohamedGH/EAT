@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, test } from 'node:test';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  where,
+} from 'firebase/firestore';
+
+const projectId = 'demo-eat-rules';
+let testEnv;
+
+before(async () => {
+  const rules = await readFile(new URL('../firestore.rules', import.meta.url), 'utf8');
+  testEnv = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules },
+  });
+});
+
+after(async () => {
+  await testEnv?.cleanup();
+});
+
+function entryData(id, overrides = {}) {
+  const serverTime = serverTimestamp();
+  return {
+    id,
+    userId: 'user_1',
+    name: 'Pomme',
+    category: 'food',
+    mealMoment: 'snack',
+    dateKey: '2026-12-10',
+    timeStr: '10:30',
+    quantity: 1,
+    unitLabel: 'pièce',
+    unitWeight: 150,
+    weightMode: 'auto',
+    totalWeight: 150,
+    kcalPer100: 52,
+    totalCalories: 78,
+    createdAt: serverTime,
+    updatedAt: serverTime,
+    ...overrides,
+  };
+}
+
+function signedInDb(uid = 'user_1', emailVerified = true) {
+  return testEnv.authenticatedContext(uid, { email_verified: emailVerified }).firestore();
+}
+
+test('un utilisateur non authentifié ne peut pas créer une prise', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(
+    setDoc(doc(db, 'users/user_1/entries/entry_1'), entryData('entry_1'))
+  );
+});
+
+test('un utilisateur vérifié peut créer, lire et lister ses prises', async () => {
+  const db = signedInDb();
+  const path = 'users/user_1/entries/entry_1';
+  await assertSucceeds(setDoc(doc(db, path), entryData('entry_1')));
+  await assertSucceeds(getDoc(doc(db, path)));
+
+  const page = query(
+    collection(db, 'users/user_1/entries'),
+    where('userId', '==', 'user_1'),
+    orderBy('dateKey', 'desc'),
+    orderBy('timeStr', 'desc'),
+    limit(300)
+  );
+  const snapshot = await assertSucceeds(getDocs(page));
+  assert.equal(snapshot.size, 1);
+});
+
+test('un utilisateur ne peut pas lire ni écrire dans le compte d’un autre', async () => {
+  const ownerDb = signedInDb('user_1');
+  await assertSucceeds(
+    setDoc(doc(ownerDb, 'users/user_1/entries/entry_private'), entryData('entry_private'))
+  );
+
+  const otherDb = signedInDb('user_2');
+  await assertFails(getDoc(doc(otherDb, 'users/user_1/entries/entry_private')));
+  await assertFails(
+    setDoc(
+      doc(otherDb, 'users/user_1/entries/entry_attack'),
+      entryData('entry_attack', { userId: 'user_2' })
+    )
+  );
+});
+
+test('un compte dont l’adresse e-mail n’est pas vérifiée ne peut pas écrire', async () => {
+  const db = signedInDb('user_unverified', false);
+  await assertFails(
+    setDoc(
+      doc(db, 'users/user_unverified/entries/entry_1'),
+      entryData('entry_1', { userId: 'user_unverified' })
+    )
+  );
+});
+
+test('les champs supplémentaires et les identités falsifiées sont refusés', async () => {
+  const db = signedInDb();
+  await assertFails(
+    setDoc(
+      doc(db, 'users/user_1/entries/entry_shadow'),
+      entryData('entry_shadow', { isAdmin: true })
+    )
+  );
+  await assertFails(
+    setDoc(
+      doc(db, 'users/user_1/entries/entry_spoof'),
+      entryData('entry_spoof', { userId: 'user_2' })
+    )
+  );
+});
+
+test('un horodatage client falsifié est refusé', async () => {
+  const db = signedInDb();
+  await assertFails(
+    setDoc(
+      doc(db, 'users/user_1/entries/entry_old_timestamp'),
+      entryData('entry_old_timestamp', {
+        createdAt: Timestamp.fromDate(new Date('2020-01-01T00:00:00.000Z')),
+      })
+    )
+  );
+});

@@ -39,19 +39,24 @@ export function CatalogView({
     e.preventDefault();
     setFormError(null);
     setSaving(true);
-    const { error } = await onCreateCustomItem({
-      name: name.trim(),
-      category,
-      unitLabel: unitLabel.trim() || 'portion',
-      defaultWeightPerUnit: Number(weight.replace(',', '.')) || 0,
-      kcalPer100: Number(kcalPer100.replace(',', '.')),
-    });
-    setSaving(false);
-    if (error) {
-      setFormError(error);
-      return;
+    try {
+      const { error } = await onCreateCustomItem({
+        name: name.trim(),
+        category,
+        unitLabel: unitLabel.trim() || 'portion',
+        defaultWeightPerUnit: Number(weight.replace(',', '.')) || 0,
+        kcalPer100: Number(kcalPer100.replace(',', '.')),
+      });
+      if (error) {
+        setFormError(error);
+        return;
+      }
+      setName('');
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Impossible d'ajouter ce repère.");
+    } finally {
+      setSaving(false);
     }
-    setName('');
   };
 
   return (

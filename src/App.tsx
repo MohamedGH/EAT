@@ -24,6 +24,9 @@ export default function App() {
   const {
     user,
     loadingCloud,
+    loadingMoreEntries,
+    hasMoreEntries,
+    loadMoreEntries,
     actionError,
     entries,
     customItems,
@@ -99,14 +102,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-24 md:pb-12">
+    <div className="min-h-screen bg-transparent text-slate-900 pb-28 md:pb-12">
       <TopBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenQuickAdd={handleOpenQuickAdd}
       />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="relative mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
         {actionError && (
           <div
             role="alert"
@@ -134,14 +137,32 @@ export default function App() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-7 xl:col-span-8">
-                <JournalTimeline
-                  entries={entries}
-                  dateKey={selectedDate}
-                  onEdit={handleEditEntry}
-                  onDuplicate={(entry) => void handleDuplicateEntry(entry)}
-                  onDelete={(id) => void deleteEntry(id)}
-                  onOpenQuickAdd={handleOpenQuickAdd}
-                />
+                <div className="space-y-3">
+                  <JournalTimeline
+                    entries={entries}
+                    dateKey={selectedDate}
+                    onEdit={handleEditEntry}
+                    onDuplicate={(entry) => void handleDuplicateEntry(entry)}
+                    onDelete={(id) => void deleteEntry(id)}
+                    onOpenQuickAdd={handleOpenQuickAdd}
+                  />
+                  {hasMoreEntries && (
+                    <div className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/75 px-4 py-4 text-center sm:flex-row sm:justify-between sm:text-left">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-800">Votre historique continue</p>
+                        <p className="mt-0.5 text-xs text-slate-500">Chargez les prises plus anciennes sans ralentir l'affichage du journal.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void loadMoreEntries()}
+                        disabled={loadingMoreEntries}
+                        className="inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {loadingMoreEntries ? 'Chargement...' : 'Voir les prises plus anciennes'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24">

@@ -7,8 +7,11 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true }); rmSync('server.js', { force: true });\"",
+    "lint": "eslint firestore.rules",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/utils/nutrition.test.ts",
+    "test:rules": "firebase emulators:exec --config firebase.test.json --only firestore --project demo-eat-rules \"node --test scripts/firestore-rules.test.mjs\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -1,20 +1,71 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand-50: #eff8f2;
+  --color-brand-100: #dcefe1;
+  --color-brand-600: #24784b;
+  --color-brand-700: #1d633d;
+  --color-brand-900: #173b2a;
+}
+
 @layer base {
   :root {
+    color-scheme: light;
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    min-width: 320px;
+    scroll-behavior: smooth;
+    background: #f5f8f6;
+  }
+
   body {
+    min-height: 100vh;
+    margin: 0;
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background:
+      radial-gradient(ellipse at 12% 0%, rgba(210, 235, 219, .52), transparent 34rem),
+      linear-gradient(180deg, #f7faf8 0%, #f5f7f6 42%, #f8faf9 100%);
+    color: #17251d;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 3px solid rgba(36, 120, 75, .28);
+    outline-offset: 2px;
+  }
+
+  input, select, textarea {
+    accent-color: #24784b;
+  }
+
+  ::selection {
+    color: #173b2a;
+    background: #dcefe1;
+  }
+
+  #root {
+    min-height: 100vh;
   }
 
   .font-mono-num {
@@ -27,10 +78,30 @@
   font-variant-numeric: tabular-nums;
 }
 
+.surface-card {
+  border: 1px solid rgba(221, 231, 224, .95);
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 8px 26px rgba(30, 55, 39, .045);
+  transition: box-shadow .18s ease, transform .18s ease, border-color .18s ease;
+}
+
+.surface-card:hover {
+  border-color: rgba(190, 213, 197, .95);
+  box-shadow: 0 12px 32px rgba(30, 55, 39, .075);
+}
+
+@media (max-width: 767px) {
+  body {
+    background: #f6f8f6;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

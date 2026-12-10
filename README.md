@@ -1,0 +1,58 @@
+# CarnetCal (EAT)
+
+CarnetCal est une application React de suivi alimentaire et hydrique. Elle permet de tenir un journal daté, calculer les apports à partir des quantités, gérer un catalogue personnel, consulter les tendances et synchroniser les données avec Firebase.
+
+## Stack
+
+- React 19, TypeScript et Vite
+- Tailwind CSS 4
+- Firebase Authentication (Google)
+- Cloud Firestore
+- Bun pour les dépendances et les scripts
+
+## Développement
+
+```bash
+bun install
+bun run dev
+```
+
+## Contrôles locaux
+
+```bash
+bun run typecheck
+bun run lint
+bun run test
+bun run build
+```
+
+Les tests de sécurité utilisent l'émulateur Firestore et le package `@firebase/rules-unit-testing` :
+
+```bash
+npm install --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools
+bun run test:rules
+```
+
+## Synchronisation et historique
+
+Le journal cloud écoute les 300 prises les plus récentes. Les prises plus anciennes sont récupérées par pages de 300 éléments depuis le bouton « Voir les prises plus anciennes ». La requête utilise un index composite déclaré dans `firestore.indexes.json`.
+
+L'import local ignore les entrées de démonstration `seed_*`, traite l'historique par lots, crée des identifiants de migration stables et ignore les documents déjà importés lors d'une nouvelle tentative. Les anciennes données ne sont pas supprimées du stockage local à l'issue de l'import.
+
+## Firebase
+
+Le fichier `firebase-applet-config.json` indique le projet et l'identifiant de la base Firestore utilisés par le client. Le fichier `firebase.json` associe explicitement les règles et les index à cette base nommée.
+
+Avant le déploiement, vérifier que le projet Firebase sélectionné est bien celui de l'application. Le déploiement est volontairement manuel :
+
+```bash
+firebase deploy --only firestore --project firm-groove-ssmzh
+```
+
+Cette commande publie les règles et les index configurés. Le dépôt ne déploie pas automatiquement les règles en production depuis GitHub Actions.
+
+## Sécurité
+
+Les règles Firestore imposent l'authentification, la vérification de l'adresse e-mail, l'isolation par utilisateur, les listes de champs autorisés, les bornes numériques et les horodatages serveur.
+
+Les tests d'émulateur couvrent les accès non authentifiés, les accès inter-comptes, les comptes non vérifiés, les champs injectés et les horodatages falsifiés.
