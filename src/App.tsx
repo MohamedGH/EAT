@@ -7,6 +7,7 @@ import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
+import { DashboardHero } from './components/DashboardHero';
 import { DailySummaryBar } from './components/DailySummaryBar';
 import { JournalTimeline } from './components/JournalTimeline';
 const EntryComposer = lazy(() => import('./components/EntryComposer').then((module) => ({ default: module.EntryComposer })));
@@ -132,6 +133,12 @@ export default function App() {
 
         {activeTab === 'journal' && (
           <div className="space-y-7">
+            <DashboardHero
+              summary={daySummary}
+              settings={settings}
+              onOpenAdd={handleOpenQuickAdd}
+              onOpenTrends={() => setActiveTab('trends')}
+            />
             <DateStrip selectedDate={selectedDate} todayKey={todayKey} onSelectDate={setSelectedDate} />
             <DailySummaryBar summary={daySummary} settings={settings} />
 
