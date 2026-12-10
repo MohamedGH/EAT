@@ -8,7 +8,7 @@ interface DateStripProps {
 }
 
 export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripProps) {
-  const anchor = selectedDate > todayKey ? selectedDate : todayKey;
+  const anchor = selectedDate;
   const days: string[] = [];
   for (let i = 6; i >= 0; i--) days.push(shiftDateKey(anchor, -i));
 
