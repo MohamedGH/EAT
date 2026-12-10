@@ -1,0 +1,157 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['userId', 'dailyCalorieGoal', 'dailyHydrationGoalMl', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'dailyCalorieGoal', 'dailyHydrationGoalMl', 'updatedAt'])
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.dailyCalorieGoal is number && data.dailyCalorieGoal >= 500 && data.dailyCalorieGoal <= 10000
+        && data.dailyHydrationGoalMl is number && data.dailyHydrationGoalMl >= 250 && data.dailyHydrationGoalMl <= 10000
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidIntakeEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'name', 'category', 'mealMoment', 'dateKey', 'timeStr',
+          'quantity', 'unitLabel', 'unitWeight', 'weightMode', 'totalWeight',
+          'kcalPer100', 'totalCalories', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'name', 'category', 'mealMoment', 'dateKey', 'timeStr',
+          'quantity', 'unitLabel', 'unitWeight', 'weightMode', 'totalWeight',
+          'kcalPer100', 'totalCalories', 'createdAt', 'updatedAt'
+        ])
+        && data.id == entryId
+        && isValidId(data.id)
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category in ['food', 'drink']
+        && data.mealMoment in ['breakfast', 'lunch', 'snack', 'dinner']
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.timeStr is string && data.timeStr.size() == 5 && data.timeStr.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 1000
+        && data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 32
+        && data.unitWeight is number && data.unitWeight >= 1 && data.unitWeight <= 5000
+        && data.weightMode in ['auto', 'manual']
+        && data.totalWeight is number && data.totalWeight > 0 && data.totalWeight <= 50000
+        && data.kcalPer100 is number && data.kcalPer100 >= 0 && data.kcalPer100 <= 950
+        && data.totalCalories is number && data.totalCalories >= 0 && data.totalCalories <= 50000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCustomItem(data, userId, itemId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'name', 'category', 'unitLabel',
+          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'name', 'category', 'unitLabel',
+          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt'
+        ])
+        && data.id == itemId
+        && isValidId(data.id)
+        && data.userId == userId
+        && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category in ['food', 'drink']
+        && data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 32
+        && data.defaultWeightPerUnit is number && data.defaultWeightPerUnit >= 1 && data.defaultWeightPerUnit <= 5000
+        && data.kcalPer100 is number && data.kcalPer100 >= 0 && data.kcalPer100 <= 950
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dailyCalorieGoal', 'dailyHydrationGoalMl', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /entries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidIntakeEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidIntakeEntry(incoming(), userId, entryId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'mealMoment', 'dateKey', 'timeStr',
+            'quantity', 'unitLabel', 'unitWeight', 'weightMode',
+            'totalWeight', 'kcalPer100', 'totalCalories', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+
+      match /customItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidCustomItem(incoming(), userId, itemId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidCustomItem(incoming(), userId, itemId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'unitLabel', 'defaultWeightPerUnit', 'kcalPer100', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+    }
+  }
+}

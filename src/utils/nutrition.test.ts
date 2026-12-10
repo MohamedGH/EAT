@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildPeriodStats,
+  computeAutoWeight,
+  computeCalories,
+  computeEntryMetrics,
+  createDeterministicSeedEntries,
+  exportEntriesToCsv,
+  summarizeDay,
+  validateCustomItemInput,
+  validateEntryInput,
+} from './nutrition';
+
+test('computes automatic weight from quantity and unit weight', () => {
+  assert.equal(computeAutoWeight(2, 60), 120);
+  assert.equal(computeAutoWeight(1.5, 250), 375);
+  assert.equal(computeAutoWeight(0, 100), 0);
+});
+
+test('computes calories accurately from weight and kcalPer100', () => {
+  assert.equal(computeCalories(120, 406), 487);
+  assert.equal(computeCalories(250, 0), 0);
+  assert.equal(computeCalories(300, 45), 135);
+});
+
+test('computeEntryMetrics handles both auto and manual weight modes', () => {
+  const autoResult = computeEntryMetrics({
+    quantity: 2,
+    unitWeight: 60,
+    weightMode: 'auto',
+    kcalPer100: 406,
+  });
+  assert.deepEqual(autoResult, { totalWeight: 120, totalCalories: 487 });
+
+  const manualResult = computeEntryMetrics({
+    quantity: 1,
+    unitWeight: 200,
+    weightMode: 'manual',
+    manualWeight: 300,
+    kcalPer100: 45,
+  });
+  assert.deepEqual(manualResult, { totalWeight: 300, totalCalories: 135 });
+});
+
+test('summarizeDay aggregates food, drinks, weights, and remaining calories', () => {
+  const entries = createDeterministicSeedEntries('2026-12-10');
+  const summary = summarizeDay(entries, '2026-12-10', {
+    dailyCalorieGoal: 2000,
+    dailyHydrationGoalMl: 2000,
+  });
+
+  // Seed entries for 2026-12-10:
+  // Cafe noir: 120ml -> 2 kcal
+  // Pain complet: 2*35g = 70g -> 173 kcal
+  // Yaourt: 125g -> 73 kcal
+  // Eau plate: 2*250ml = 500ml -> 0 kcal
+  // Poulet: 150g -> 248 kcal
+  // Riz: 180g -> 234 kcal
+  // Pomme: 150g -> 78 kcal
+  assert.equal(summary.entryCount, 7);
+  assert.equal(summary.drinkCalories, 2);
+  assert.equal(summary.foodCalories, 173 + 73 + 248 + 234 + 78);
+  assert.equal(summary.totalCalories, 808);
+  assert.equal(summary.totalFoodWeightG, 70 + 125 + 150 + 180 + 150);
+  assert.equal(summary.totalDrinkVolumeMl, 120 + 500);
+  assert.equal(summary.remainingCalories, 2000 - 808);
+});
+
+test('buildPeriodStats returns requested number of chronological days', () => {
+  const entries = createDeterministicSeedEntries('2026-12-10');
+  const stats = buildPeriodStats(entries, '2026-12-10', 7);
+  assert.equal(stats.length, 7);
+  assert.equal(stats[6].dateKey, '2026-12-10');
+  assert.equal(stats[5].dateKey, '2026-12-09');
+  assert.equal(stats[0].dateKey, '2026-12-04');
+  assert.ok(stats[6].totalCalories > 0);
+});
+
+test('validateEntryInput enforces blueprint bounds and formats', () => {
+  assert.equal(
+    validateEntryInput({
+      name: 'Pomme',
+      category: 'food',
+      mealMoment: 'snack',
+      dateKey: '2026-12-10',
+      timeStr: '10:30',
+      quantity: 1,
+      unitLabel: 'pièce',
+      unitWeight: 150,
+      weightMode: 'auto',
+      totalWeight: 150,
+      kcalPer100: 52,
+      totalCalories: 78,
+    }),
+    null
+  );
+
+  assert.notEqual(
+    validateEntryInput({
+      name: '',
+      category: 'food',
+      mealMoment: 'snack',
+      dateKey: '2026-12-10',
+      timeStr: '10:30',
+      quantity: 1,
+      unitLabel: 'pièce',
+      unitWeight: 150,
+      weightMode: 'auto',
+      totalWeight: 150,
+      kcalPer100: 52,
+      totalCalories: 78,
+    }),
+    null
+  );
+
+  assert.notEqual(
+    validateEntryInput({
+      name: 'Pomme',
+      category: 'food',
+      mealMoment: 'snack',
+      dateKey: '2026/12/10',
+      timeStr: '10:30',
+      quantity: 1,
+      unitLabel: 'pièce',
+      unitWeight: 150,
+      weightMode: 'auto',
+      totalWeight: 150,
+      kcalPer100: 52,
+      totalCalories: 78,
+    }),
+    null
+  );
+});
+
+test('validateCustomItemInput rejects out-of-range nutrition values', () => {
+  assert.equal(
+    validateCustomItemInput({
+      name: 'Soupe maison',
+      category: 'food',
+      unitLabel: 'bol',
+      defaultWeightPerUnit: 300,
+      kcalPer100: 42,
+    }),
+    null
+  );
+  assert.notEqual(
+    validateCustomItemInput({
+      name: 'Soupe maison',
+      category: 'food',
+      unitLabel: 'bol',
+      defaultWeightPerUnit: 0,
+      kcalPer100: 42,
+    }),
+    null
+  );
+});
+
+test('exportEntriesToCsv generates valid CSV header and rows', () => {
+  const entries = createDeterministicSeedEntries('2026-12-10').slice(0, 2);
+  const csv = exportEntriesToCsv(entries);
+  const lines = csv.split('\n');
+  assert.equal(lines.length, 3);
+  assert.ok(lines[0].startsWith('Date,Heure,Moment,Type,Nom'));
+});

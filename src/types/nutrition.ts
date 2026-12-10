@@ -1,0 +1,63 @@
+export type IntakeCategory = 'food' | 'drink';
+
+export type MealMoment = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+
+export type WeightMode = 'auto' | 'manual';
+
+export interface CatalogItem {
+  id: string;
+  name: string;
+  category: IntakeCategory;
+  unitLabel: string;
+  defaultWeightPerUnit: number;
+  kcalPer100: number;
+  isCustom?: boolean;
+}
+
+export interface IntakeEntry {
+  id: string;
+  userId?: string;
+  name: string;
+  category: IntakeCategory;
+  mealMoment: MealMoment;
+  dateKey: string; // YYYY-MM-DD
+  timeStr: string; // HH:mm
+  quantity: number;
+  unitLabel: string;
+  unitWeight: number; // g or ml per unit
+  weightMode: WeightMode;
+  totalWeight: number; // g or ml
+  kcalPer100: number;
+  totalCalories: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface UserSettings {
+  dailyCalorieGoal: number;
+  dailyHydrationGoalMl: number;
+}
+
+export interface DaySummary {
+  dateKey: string;
+  totalCalories: number;
+  foodCalories: number;
+  drinkCalories: number;
+  totalFoodWeightG: number;
+  totalDrinkVolumeMl: number;
+  entryCount: number;
+  calorieProgressPct: number;
+  hydrationProgressPct: number;
+  remainingCalories: number;
+  byMoment: Record<MealMoment, { calories: number; count: number }>;
+}
+
+export interface PeriodDayStat {
+  dateKey: string;
+  shortLabel: string;
+  totalCalories: number;
+  foodCalories: number;
+  drinkCalories: number;
+  totalDrinkVolumeMl: number;
+  entryCount: number;
+}

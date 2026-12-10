@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User daily nutrition and hydration targets without PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dailyCalorieGoal": {
+          "type": "number",
+          "description": "Daily calorie goal in kcal"
+        },
+        "dailyHydrationGoalMl": {
+          "type": "number",
+          "description": "Daily hydration goal in ml"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "dailyCalorieGoal", "dailyHydrationGoalMl", "updatedAt"]
+    },
+    "IntakeEntry": {
+      "title": "IntakeEntry",
+      "description": "A logged food or drink intake with quantity, automatic or manual weight, and automatic calories.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["food", "drink"]
+        },
+        "mealMoment": {
+          "type": "string",
+          "enum": ["breakfast", "lunch", "snack", "dinner"]
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "timeStr": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "unitWeight": {
+          "type": "number"
+        },
+        "weightMode": {
+          "type": "string",
+          "enum": ["auto", "manual"]
+        },
+        "totalWeight": {
+          "type": "number"
+        },
+        "kcalPer100": {
+          "type": "number"
+        },
+        "totalCalories": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "category",
+        "mealMoment",
+        "dateKey",
+        "timeStr",
+        "quantity",
+        "unitLabel",
+        "unitWeight",
+        "weightMode",
+        "totalWeight",
+        "kcalPer100",
+        "totalCalories",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomCatalogItem": {
+      "title": "CustomCatalogItem",
+      "description": "User-defined custom food or drink template for quick logging.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["food", "drink"]
+        },
+        "unitLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "defaultWeightPerUnit": {
+          "type": "number"
+        },
+        "kcalPer100": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "category",
+        "unitLabel",
+        "defaultWeightPerUnit",
+        "kcalPer100",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "Stores user daily calorie and hydration goals (no PII)."
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/IntakeEntry"
+      },
+      "description": "Stores individual food and drink intake logs for a user."
+    },
+    "/users/{userId}/customItems/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/CustomCatalogItem"
+      },
+      "description": "Stores user-created custom food and drink templates."
+    }
+  }
+}

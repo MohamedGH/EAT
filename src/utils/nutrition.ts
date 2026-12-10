@@ -1,0 +1,404 @@
+import type {
+  CatalogItem,
+  DaySummary,
+  IntakeCategory,
+  IntakeEntry,
+  MealMoment,
+  PeriodDayStat,
+  UserSettings,
+  WeightMode,
+} from '../types/nutrition';
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  dailyCalorieGoal: 2000,
+  dailyHydrationGoalMl: 2000,
+};
+
+export const MEAL_MOMENT_LABELS: Record<MealMoment, string> = {
+  breakfast: 'Petit-déjeuner',
+  lunch: 'Déjeuner',
+  snack: 'Collation',
+  dinner: 'Dîner',
+};
+
+export const CATEGORY_LABELS: Record<IntakeCategory, string> = {
+  food: 'Aliment',
+  drink: 'Boisson',
+};
+
+export const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+export const DATE_KEY_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+export const TIME_STR_REGEX = /^[0-9]{2}:[0-9]{2}$/;
+
+/**
+ * Computes automatic total weight (g or ml) from unit count and unit weight.
+ */
+export function computeAutoWeight(quantity: number, unitWeight: number): number {
+  if (!Number.isFinite(quantity) || !Number.isFinite(unitWeight) || quantity <= 0 || unitWeight <= 0) {
+    return 0;
+  }
+  return Math.round(quantity * unitWeight);
+}
+
+/**
+ * Computes total calories (kcal) from weight/volume and kcal per 100g/100ml.
+ */
+export function computeCalories(totalWeight: number, kcalPer100: number): number {
+  if (!Number.isFinite(totalWeight) || !Number.isFinite(kcalPer100) || totalWeight <= 0 || kcalPer100 < 0) {
+    return 0;
+  }
+  return Math.round((totalWeight / 100) * kcalPer100);
+}
+
+/**
+ * Computes both totalWeight and totalCalories for a given entry configuration.
+ */
+export function computeEntryMetrics(params: {
+  quantity: number;
+  unitWeight: number;
+  weightMode: WeightMode;
+  manualWeight?: number;
+  kcalPer100: number;
+}): { totalWeight: number; totalCalories: number } {
+  const totalWeight =
+    params.weightMode === 'manual' && typeof params.manualWeight === 'number' && Number.isFinite(params.manualWeight)
+      ? Math.round(params.manualWeight)
+      : computeAutoWeight(params.quantity, params.unitWeight);
+
+  const totalCalories = computeCalories(totalWeight, params.kcalPer100);
+  return { totalWeight, totalCalories };
+}
+
+export function formatWeightUnit(category: IntakeCategory): 'g' | 'ml' {
+  return category === 'drink' ? 'ml' : 'g';
+}
+
+export function formatLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + deltaDays);
+  return formatLocalDateKey(dt);
+}
+
+export function formatShortFrenchDay(dateKey: string): { weekday: string; dayNum: string } {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const weekdays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+  return {
+    weekday: weekdays[dt.getDay()],
+    dayNum: String(d).padStart(2, '0'),
+  };
+}
+
+export function formatFullFrenchDate(dateKey: string, todayKey?: string): string {
+  if (todayKey && dateKey === todayKey) {
+    return "Aujourd'hui";
+  }
+  if (todayKey && dateKey === shiftDateKey(todayKey, -1)) {
+    return 'Hier';
+  }
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const months = [
+    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+  ];
+  return `${d} ${months[dt.getMonth()]} ${y}`;
+}
+
+export function getDefaultMealMomentForHour(hour: number): MealMoment {
+  if (hour < 11) return 'breakfast';
+  if (hour < 15) return 'lunch';
+  if (hour < 18) return 'snack';
+  return 'dinner';
+}
+
+export function summarizeDay(
+  entries: IntakeEntry[],
+  dateKey: string,
+  settings: UserSettings = DEFAULT_SETTINGS
+): DaySummary {
+  const dayEntries = entries.filter((e) => e.dateKey === dateKey);
+  let foodCalories = 0;
+  let drinkCalories = 0;
+  let totalFoodWeightG = 0;
+  let totalDrinkVolumeMl = 0;
+
+  const byMoment: Record<MealMoment, { calories: number; count: number }> = {
+    breakfast: { calories: 0, count: 0 },
+    lunch: { calories: 0, count: 0 },
+    snack: { calories: 0, count: 0 },
+    dinner: { calories: 0, count: 0 },
+  };
+
+  for (const entry of dayEntries) {
+    if (entry.category === 'drink') {
+      drinkCalories += entry.totalCalories;
+      totalDrinkVolumeMl += entry.totalWeight;
+    } else {
+      foodCalories += entry.totalCalories;
+      totalFoodWeightG += entry.totalWeight;
+    }
+    byMoment[entry.mealMoment].calories += entry.totalCalories;
+    byMoment[entry.mealMoment].count += 1;
+  }
+
+  const totalCalories = foodCalories + drinkCalories;
+  const calorieGoal = settings.dailyCalorieGoal > 0 ? settings.dailyCalorieGoal : 2000;
+  const hydrationGoal = settings.dailyHydrationGoalMl > 0 ? settings.dailyHydrationGoalMl : 2000;
+
+  return {
+    dateKey,
+    totalCalories,
+    foodCalories,
+    drinkCalories,
+    totalFoodWeightG,
+    totalDrinkVolumeMl,
+    entryCount: dayEntries.length,
+    calorieProgressPct: Math.min(100, Math.round((totalCalories / calorieGoal) * 100)),
+    hydrationProgressPct: Math.min(100, Math.round((totalDrinkVolumeMl / hydrationGoal) * 100)),
+    remainingCalories: calorieGoal - totalCalories,
+    byMoment,
+  };
+}
+
+export function buildPeriodStats(
+  entries: IntakeEntry[],
+  endDateKey: string,
+  daysCount: number = 7
+): PeriodDayStat[] {
+  const stats: PeriodDayStat[] = [];
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const dateKey = shiftDateKey(endDateKey, -i);
+    const { weekday, dayNum } = formatShortFrenchDay(dateKey);
+    const dayEntries = entries.filter((e) => e.dateKey === dateKey);
+    let foodCalories = 0;
+    let drinkCalories = 0;
+    let totalDrinkVolumeMl = 0;
+
+    for (const e of dayEntries) {
+      if (e.category === 'drink') {
+        drinkCalories += e.totalCalories;
+        totalDrinkVolumeMl += e.totalWeight;
+      } else {
+        foodCalories += e.totalCalories;
+      }
+    }
+
+    stats.push({
+      dateKey,
+      shortLabel: `${weekday} ${dayNum}`,
+      totalCalories: foodCalories + drinkCalories,
+      foodCalories,
+      drinkCalories,
+      totalDrinkVolumeMl,
+      entryCount: dayEntries.length,
+    });
+  }
+  return stats;
+}
+
+export function validateEntryInput(input: {
+  id?: string;
+  name: string;
+  category: IntakeCategory;
+  mealMoment: MealMoment;
+  dateKey: string;
+  timeStr: string;
+  quantity: number;
+  unitLabel: string;
+  unitWeight: number;
+  weightMode: WeightMode;
+  totalWeight: number;
+  kcalPer100: number;
+  totalCalories: number;
+}): string | null {
+  if (input.id && (!VALID_ID_REGEX.test(input.id) || input.id.length > 128)) {
+    return 'Identifiant invalide.';
+  }
+  const trimmedName = input.name.trim();
+  if (trimmedName.length < 1 || trimmedName.length > 120) {
+    return "Le nom de l'aliment ou de la boisson doit contenir entre 1 et 120 caractères.";
+  }
+  if (input.category !== 'food' && input.category !== 'drink') {
+    return 'Catégorie invalide.';
+  }
+  if (!['breakfast', 'lunch', 'snack', 'dinner'].includes(input.mealMoment)) {
+    return 'Moment de la journée invalide.';
+  }
+  if (!DATE_KEY_REGEX.test(input.dateKey)) {
+    return 'Date invalide (format YYYY-MM-DD attendu).';
+  }
+  if (!TIME_STR_REGEX.test(input.timeStr)) {
+    return 'Heure invalide (format HH:mm attendu).';
+  }
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1000) {
+    return 'La quantité doit être supérieure à 0 et inférieure ou égale à 1000.';
+  }
+  const trimmedUnit = input.unitLabel.trim();
+  if (trimmedUnit.length < 1 || trimmedUnit.length > 32) {
+    return "L'unité doit contenir entre 1 et 32 caractères.";
+  }
+  if (!Number.isFinite(input.unitWeight) || input.unitWeight < 1 || input.unitWeight > 5000) {
+    return 'Le poids unitaire doit être compris entre 1 et 5000.';
+  }
+  if (!Number.isFinite(input.totalWeight) || input.totalWeight <= 0 || input.totalWeight > 50000) {
+    return 'Le poids total doit être compris entre 1 et 50 000.';
+  }
+  if (!Number.isFinite(input.kcalPer100) || input.kcalPer100 < 0 || input.kcalPer100 > 950) {
+    return 'Les calories pour 100 g/ml doivent être comprises entre 0 et 950.';
+  }
+  if (!Number.isFinite(input.totalCalories) || input.totalCalories < 0 || input.totalCalories > 50000) {
+    return 'Les calories totales doivent être comprises entre 0 et 50 000.';
+  }
+  return null;
+}
+
+export function validateCustomItemInput(input: {
+  name: string;
+  category: IntakeCategory;
+  unitLabel: string;
+  defaultWeightPerUnit: number;
+  kcalPer100: number;
+}): string | null {
+  const trimmedName = input.name.trim();
+  if (trimmedName.length < 1 || trimmedName.length > 120) {
+    return 'Le nom doit contenir entre 1 et 120 caractères.';
+  }
+  if (input.category !== 'food' && input.category !== 'drink') {
+    return 'Catégorie invalide.';
+  }
+  const trimmedUnit = input.unitLabel.trim();
+  if (trimmedUnit.length < 1 || trimmedUnit.length > 32) {
+    return "L'unité doit contenir entre 1 et 32 caractères.";
+  }
+  if (
+    !Number.isFinite(input.defaultWeightPerUnit) ||
+    input.defaultWeightPerUnit < 1 ||
+    input.defaultWeightPerUnit > 5000
+  ) {
+    return 'Le poids ou volume unitaire doit être compris entre 1 et 5000.';
+  }
+  if (!Number.isFinite(input.kcalPer100) || input.kcalPer100 < 0 || input.kcalPer100 > 950) {
+    return 'Les calories pour 100 g/ml doivent être comprises entre 0 et 950.';
+  }
+  return null;
+}
+
+export function generateSafeId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  const ts = Date.now().toString(36);
+  return `${prefix}_${ts}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+export function exportEntriesToCsv(entries: IntakeEntry[]): string {
+  const headers = [
+    'Date',
+    'Heure',
+    'Moment',
+    'Type',
+    'Nom',
+    'Quantite',
+    'Unite',
+    'PoidsUnitaire',
+    'ModePoids',
+    'PoidsTotal',
+    'KcalPour100',
+    'CaloriesTotales',
+  ];
+
+  const escapeCsv = (val: string | number) => {
+    const str = String(val);
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const rows = [...entries]
+    .sort((a, b) => `${b.dateKey}T${b.timeStr}`.localeCompare(`${a.dateKey}T${a.timeStr}`))
+    .map((e) => [
+      e.dateKey,
+      e.timeStr,
+      MEAL_MOMENT_LABELS[e.mealMoment],
+      CATEGORY_LABELS[e.category],
+      e.name,
+      e.quantity,
+      e.unitLabel,
+      e.unitWeight,
+      e.weightMode === 'auto' ? 'Auto' : 'Manuel',
+      e.totalWeight,
+      e.kcalPer100,
+      e.totalCalories,
+    ]);
+
+  return [headers.join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+}
+
+export function createDeterministicSeedEntries(todayKey: string): IntakeEntry[] {
+  const y1 = shiftDateKey(todayKey, -1);
+  const y2 = shiftDateKey(todayKey, -2);
+
+  const makeEntry = (
+    id: string,
+    dateKey: string,
+    timeStr: string,
+    mealMoment: MealMoment,
+    item: Pick<CatalogItem, 'name' | 'category' | 'unitLabel' | 'defaultWeightPerUnit' | 'kcalPer100'>,
+    quantity: number
+  ): IntakeEntry => {
+    const { totalWeight, totalCalories } = computeEntryMetrics({
+      quantity,
+      unitWeight: item.defaultWeightPerUnit,
+      weightMode: 'auto',
+      kcalPer100: item.kcalPer100,
+    });
+    return {
+      id,
+      name: item.name,
+      category: item.category,
+      mealMoment,
+      dateKey,
+      timeStr,
+      quantity,
+      unitLabel: item.unitLabel,
+      unitWeight: item.defaultWeightPerUnit,
+      weightMode: 'auto',
+      totalWeight,
+      kcalPer100: item.kcalPer100,
+      totalCalories,
+    };
+  };
+
+  return [
+    makeEntry('seed_1', todayKey, '08:05', 'breakfast', { name: 'Café noir', category: 'drink', unitLabel: 'tasse', defaultWeightPerUnit: 120, kcalPer100: 2 }, 1),
+    makeEntry('seed_2', todayKey, '08:10', 'breakfast', { name: 'Pain complet', category: 'food', unitLabel: 'tranche', defaultWeightPerUnit: 35, kcalPer100: 247 }, 2),
+    makeEntry('seed_3', todayKey, '08:12', 'breakfast', { name: 'Yaourt nature', category: 'food', unitLabel: 'pot', defaultWeightPerUnit: 125, kcalPer100: 58 }, 1),
+    makeEntry('seed_4', todayKey, '10:30', 'snack', { name: 'Eau plate', category: 'drink', unitLabel: 'verre', defaultWeightPerUnit: 250, kcalPer100: 0 }, 2),
+    makeEntry('seed_5', todayKey, '12:40', 'lunch', { name: 'Blanc de poulet grillé', category: 'food', unitLabel: 'filet', defaultWeightPerUnit: 150, kcalPer100: 165 }, 1),
+    makeEntry('seed_6', todayKey, '12:42', 'lunch', { name: 'Riz basmati cuit', category: 'food', unitLabel: 'portion', defaultWeightPerUnit: 180, kcalPer100: 130 }, 1),
+    makeEntry('seed_7', todayKey, '16:15', 'snack', { name: 'Pomme', category: 'food', unitLabel: 'pièce', defaultWeightPerUnit: 150, kcalPer100: 52 }, 1),
+
+    makeEntry('seed_8', y1, '08:15', 'breakfast', { name: 'Café au lait', category: 'drink', unitLabel: 'tasse', defaultWeightPerUnit: 200, kcalPer100: 36 }, 1),
+    makeEntry('seed_9', y1, '08:20', 'breakfast', { name: 'Croissant au beurre', category: 'food', unitLabel: 'pièce', defaultWeightPerUnit: 60, kcalPer100: 406 }, 1),
+    makeEntry('seed_10', y1, '12:50', 'lunch', { name: 'Pavé de saumon', category: 'food', unitLabel: 'pavé', defaultWeightPerUnit: 140, kcalPer100: 208 }, 1),
+    makeEntry('seed_11', y1, '12:52', 'lunch', { name: 'Quinoa cuit', category: 'food', unitLabel: 'portion', defaultWeightPerUnit: 160, kcalPer100: 120 }, 1),
+    makeEntry('seed_12', y1, '15:00', 'snack', { name: 'Eau plate', category: 'drink', unitLabel: 'verre', defaultWeightPerUnit: 250, kcalPer100: 0 }, 4),
+    makeEntry('seed_13', y1, '20:10', 'dinner', { name: 'Salade verte assaisonnée', category: 'food', unitLabel: 'bol', defaultWeightPerUnit: 120, kcalPer100: 72 }, 1),
+    makeEntry('seed_14', y1, '20:15', 'dinner', { name: 'Œuf entier', category: 'food', unitLabel: 'pièce', defaultWeightPerUnit: 60, kcalPer100: 143 }, 2),
+
+    makeEntry('seed_15', y2, '08:00', 'breakfast', { name: "Flocons d'avoine", category: 'food', unitLabel: 'portion', defaultWeightPerUnit: 50, kcalPer100: 368 }, 1),
+    makeEntry('seed_16', y2, '08:05', 'breakfast', { name: "Jus d'orange pur jus", category: 'drink', unitLabel: 'verre', defaultWeightPerUnit: 200, kcalPer100: 45 }, 1),
+    makeEntry('seed_17', y2, '13:00', 'lunch', { name: 'Pâtes cuites', category: 'food', unitLabel: 'assiette', defaultWeightPerUnit: 200, kcalPer100: 131 }, 1),
+    makeEntry('seed_18', y2, '13:05', 'lunch', { name: 'Steak haché 5% MG', category: 'food', unitLabel: 'pièce', defaultWeightPerUnit: 125, kcalPer100: 137 }, 1),
+    makeEntry('seed_19', y2, '19:45', 'dinner', { name: 'Eau plate', category: 'drink', unitLabel: 'verre', defaultWeightPerUnit: 250, kcalPer100: 0 }, 5),
+    makeEntry('seed_20', y2, '19:50', 'dinner', { name: 'Fromage blanc 0%', category: 'food', unitLabel: 'bol', defaultWeightPerUnit: 150, kcalPer100: 49 }, 1),
+  ];
+}

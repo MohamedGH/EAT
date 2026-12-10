@@ -1,0 +1,8 @@
+{
+  "name": "CarnetCal",
+  "description": "Journal alimentaire et hydrique avec calcul automatique du poids et des calories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
