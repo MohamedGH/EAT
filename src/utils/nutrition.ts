@@ -318,7 +318,7 @@ export function exportEntriesToCsv(entries: IntakeEntry[]): string {
     let str = String(val);
     // Spreadsheet applications may interpret cells beginning with formula
     // characters as executable formulas. Prefix user-controlled text safely.
-    if (typeof val === 'string' && /^[\\s]*[=+\\-@]/.test(str)) {
+    if (typeof val === 'string' && /^[\s]*[=+\-@]/.test(str)) {
       str = `'${str}`;
     }
     if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
