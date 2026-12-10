@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, CalendarDays, PlusCircle } from 'lucide-react';
+import { BarChart3, BookOpen, CalendarDays, Plus } from 'lucide-react';
 import type { AppTab } from './TopBar';
 
 interface MobileBottomNavProps {
@@ -7,58 +7,46 @@ interface MobileBottomNavProps {
   onOpenQuickAdd: () => void;
 }
 
-export function MobileBottomNav({
-  activeTab,
-  onSelectTab,
-  onOpenQuickAdd,
-}: MobileBottomNavProps) {
+export function MobileBottomNav({ activeTab, onSelectTab, onOpenQuickAdd }: MobileBottomNavProps) {
+  const navItems = [
+    { id: 'journal' as const, label: 'Journal', icon: CalendarDays },
+    { id: 'catalog' as const, label: 'Catalogue', icon: BookOpen },
+    { id: 'trends' as const, label: 'Tendances', icon: BarChart3 },
+  ];
+
   return (
     <nav
       aria-label="Navigation mobile"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-emerald-950/[.07] bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(27,65,43,.07)] backdrop-blur-xl md:hidden"
     >
-      <div className="grid grid-cols-4 h-16 items-center px-2">
-        <button
-          type="button"
-          onClick={() => onSelectTab('journal')}
-          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
-            activeTab === 'journal' ? 'text-emerald-700 font-semibold' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <CalendarDays className="w-5 h-5" />
-          <span className="text-[11px] leading-none whitespace-nowrap">Journal</span>
+      <div className="mx-auto grid h-[68px] max-w-lg grid-cols-4 items-center px-2">
+        {navItems.slice(0, 1).map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button key={item.id} type="button" onClick={() => onSelectTab(item.id)} aria-current={active ? 'page' : undefined}
+              className={`mx-1 flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${active ? 'bg-emerald-50 text-emerald-800' : 'text-slate-500 hover:bg-slate-50'}`}>
+              <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.4 : 1.9} />
+              <span className="text-[10px] font-semibold">{item.label}</span>
+            </button>
+          );
+        })}
+        <button type="button" onClick={onOpenQuickAdd} aria-label="Ajouter une prise"
+          className="mx-1 flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl bg-emerald-800 text-white shadow-[0_5px_14px_rgba(29,99,61,.2)] transition-transform active:scale-95">
+          <Plus className="h-5 w-5" strokeWidth={2.5} />
+          <span className="text-[10px] font-semibold">Ajouter</span>
         </button>
-
-        <button
-          type="button"
-          onClick={onOpenQuickAdd}
-          className="min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl text-emerald-700 font-semibold hover:bg-emerald-50/70 transition-colors"
-        >
-          <PlusCircle className="w-5 h-5" />
-          <span className="text-[11px] leading-none whitespace-nowrap">Ajouter</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectTab('catalog')}
-          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
-            activeTab === 'catalog' ? 'text-emerald-700 font-semibold' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <BookOpen className="w-5 h-5" />
-          <span className="text-[11px] leading-none whitespace-nowrap">Catalogue</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectTab('trends')}
-          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
-            activeTab === 'trends' ? 'text-emerald-700 font-semibold' : 'text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <BarChart3 className="w-5 h-5" />
-          <span className="text-[11px] leading-none whitespace-nowrap">Tendances</span>
-        </button>
+        {navItems.slice(1).map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button key={item.id} type="button" onClick={() => onSelectTab(item.id)} aria-current={active ? 'page' : undefined}
+              className={`mx-1 flex min-h-[50px] flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${active ? 'bg-emerald-50 text-emerald-800' : 'text-slate-500 hover:bg-slate-50'}`}>
+              <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.4 : 1.9} />
+              <span className="text-[10px] font-semibold">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
     </nav>
   );
