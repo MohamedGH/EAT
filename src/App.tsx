@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
@@ -9,10 +9,19 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
 import { DailySummaryBar } from './components/DailySummaryBar';
 import { JournalTimeline } from './components/JournalTimeline';
-import { EntryComposer } from './components/EntryComposer';
-import { CatalogView } from './components/CatalogView';
-import { TrendsView } from './components/TrendsView';
-import { GoalsAccountView } from './components/GoalsAccountView';
+const EntryComposer = lazy(() => import('./components/EntryComposer').then((module) => ({ default: module.EntryComposer })));
+const CatalogView = lazy(() => import('./components/CatalogView').then((module) => ({ default: module.CatalogView })));
+const TrendsView = lazy(() => import('./components/TrendsView').then((module) => ({ default: module.TrendsView })));
+const GoalsAccountView = lazy(() => import('./components/GoalsAccountView').then((module) => ({ default: module.GoalsAccountView })));
+
+function ViewLoadingFallback() {
+  return (
+    <div className="surface-card flex min-h-56 items-center justify-center gap-3 p-8 text-sm text-slate-500" role="status">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-700/20 border-t-emerald-700" />
+      Préparation de cet espace…
+    </div>
+  );
+}
 
 export default function App() {
   const todayKey = useMemo(() => formatLocalDateKey(new Date()), []);
@@ -235,56 +244,66 @@ export default function App() {
         )}
 
         {activeTab === 'catalog' && (
-          <CatalogView
-            catalog={fullCatalog}
-            onQuickAddFromCatalog={handleQuickAddFromCatalog}
-            onCreateCustomItem={addCustomItem}
-            onDeleteCustomItem={deleteCustomItem}
-          />
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <CatalogView
+              catalog={fullCatalog}
+              onQuickAddFromCatalog={handleQuickAddFromCatalog}
+              onCreateCustomItem={addCustomItem}
+              onDeleteCustomItem={deleteCustomItem}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'trends' && (
-          <TrendsView
-            entries={entries}
-            todayKey={todayKey}
-            settings={settings}
-            onSelectDateFromChart={(dateKey) => {
-              setSelectedDate(dateKey);
-              setActiveTab('journal');
-            }}
-          />
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <TrendsView
+              entries={entries}
+              todayKey={todayKey}
+              settings={settings}
+              onSelectDateFromChart={(dateKey) => {
+                setSelectedDate(dateKey);
+                setActiveTab('journal');
+              }}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'goals' && (
-          <GoalsAccountView
-            settings={settings}
-            entries={entries}
-            user={user}
-            onSaveSettings={updateSettings}
-            onSignIn={handleSignIn}
-            onSignOut={handleSignOut}
-            onImportLocalToCloud={importLocalEntriesToCloud}
-            onResetDemo={resetLocalDemoData}
-          />
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <GoalsAccountView
+              settings={settings}
+              entries={entries}
+              user={user}
+              onSaveSettings={updateSettings}
+              onSignIn={handleSignIn}
+              onSignOut={handleSignOut}
+              onImportLocalToCloud={importLocalEntriesToCloud}
+              onResetDemo={resetLocalDemoData}
+            />
+          </Suspense>
         )}
       </main>
 
       <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} onOpenQuickAdd={handleOpenQuickAdd} />
 
-      <EntryComposer
-        mode="modal"
-        isOpen={modalOpen}
-        onClose={() => {
-          setModalOpen(false);
-          setEditingEntry(null);
-          setPrefillItem(null);
-        }}
-        catalog={fullCatalog}
-        defaultDateKey={selectedDate}
-        editingEntry={editingEntry}
-        prefillItem={prefillItem}
-        onSubmit={handleSubmitEntry}
-      />
+      {modalOpen && (
+        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/30"><ViewLoadingFallback /></div>}>
+          <EntryComposer
+            mode="modal"
+            isOpen={modalOpen}
+            onClose={() => {
+              setModalOpen(false);
+              setEditingEntry(null);
+              setPrefillItem(null);
+            }}
+            catalog={fullCatalog}
+            defaultDateKey={selectedDate}
+            editingEntry={editingEntry}
+            prefillItem={prefillItem}
+            onSubmit={handleSubmitEntry}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
