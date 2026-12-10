@@ -30,21 +30,24 @@ export function GoalsAccountView({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg(null);
     setErrorMsg(null);
     setSaving(true);
-    const err = await onSaveSettings({
-      dailyCalorieGoal: Number(calorieGoal) || 2000,
-      dailyHydrationGoalMl: Number(hydrationGoal) || 2000,
-    });
-    setSaving(false);
-    if (err) {
-      setErrorMsg(err);
-    } else {
-      setStatusMsg('Objectifs mis à jour.');
+    try {
+      const err = await onSaveSettings({
+        dailyCalorieGoal: Number(calorieGoal) || 2000,
+        dailyHydrationGoalMl: Number(hydrationGoal) || 2000,
+      });
+      if (err) setErrorMsg(err);
+      else setStatusMsg('Objectifs mis à jour.');
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Impossible d'enregistrer les objectifs.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -61,12 +64,20 @@ export function GoalsAccountView({
 
   const handleImport = async () => {
     setStatusMsg(null);
-    const count = await onImportLocalToCloud();
-    setStatusMsg(
-      count > 0
-        ? `${count} prises locales importées vers votre compte.`
-        : 'Aucune prise locale à importer.'
-    );
+    setErrorMsg(null);
+    setImporting(true);
+    try {
+      const count = await onImportLocalToCloud();
+      setStatusMsg(
+        count > 0
+          ? `${count} nouvelles prises importées. Les éléments déjà transférés ont été ignorés.`
+          : 'Aucune nouvelle prise à importer. Les données de démonstration sont exclues.'
+      );
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "L'import n'a pas pu être terminé. Réessayez.");
+    } finally {
+      setImporting(false);
+    }
   };
 
   return (
@@ -161,10 +172,11 @@ export function GoalsAccountView({
                 <button
                   type="button"
                   onClick={() => void handleImport()}
-                  className="min-h-[44px] px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors"
+                  disabled={importing}
+                  className="min-h-[44px] disabled:cursor-wait disabled:opacity-60 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-medium rounded-xl inline-flex items-center gap-2 transition-colors"
                 >
                   <UploadCloud className="w-4 h-4" />
-                  <span>Importer l&apos;historique local</span>
+                  <span>{importing ? 'Import en cours...' : "Importer l'historique local"}</span>
                 </button>
                 <button
                   type="button"
