@@ -161,22 +161,24 @@ export function EntryComposer({
       totalCalories,
     };
 
-    const err = await onSubmit(payload, editingEntry?.id);
-    setSubmitting(false);
+    try {
+      const err = await onSubmit(payload, editingEntry?.id);
+      if (err) {
+        setErrorMsg(err);
+        return;
+      }
 
-    if (err) {
-      setErrorMsg(err);
-      return;
-    }
-
-    if (!editingEntry) {
-      setName('');
-      setQuantity('1');
-      setWeightMode('auto');
-      setTimeStr(getCurrentTimeStr());
-    }
-    if (mode === 'modal' && onClose) {
-      onClose();
+      if (!editingEntry) {
+        setName('');
+        setQuantity('1');
+        setWeightMode('auto');
+        setTimeStr(getCurrentTimeStr());
+      }
+      if (mode === 'modal' && onClose) onClose();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Impossible d'enregistrer cette prise. Réessayez.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
