@@ -108,7 +108,7 @@ async function testDesktop(browser) {
     const dateButtons = page.getByRole('group', { name: 'Sélection rapide du jour' }).getByRole('button');
     await dateButtons.nth(5).click();
     await page.getByText('Repère calorique · Hier').waitFor({ state: 'visible' });
-    await page.getByText('Hier', { exact: true }).waitFor({ state: 'visible' });
+    await page.locator('section[aria-label="Résumé nutritionnel de la journée"]').getByText('Hier', { exact: true }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Afficher les dates suivantes' }).click();
 
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
