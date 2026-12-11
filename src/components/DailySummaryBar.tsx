@@ -1,12 +1,15 @@
 import { Droplets, Flame, Scale, Utensils } from 'lucide-react';
 import type { DaySummary, UserSettings } from '../types/nutrition';
+import { formatFullFrenchDate } from '../utils/nutrition';
 
 interface DailySummaryBarProps {
   summary: DaySummary;
   settings: UserSettings;
+  todayKey: string;
 }
 
-export function DailySummaryBar({ summary, settings }: DailySummaryBarProps) {
+export function DailySummaryBar({ summary, settings, todayKey }: DailySummaryBarProps) {
+  const selectedDateLabel = formatFullFrenchDate(summary.dateKey, todayKey);
   const calorieProgress = Math.max(0, Math.min(100, summary.calorieProgressPct));
   const hydrationProgress = Math.max(0, Math.min(100, summary.hydrationProgressPct));
   const overGoal = summary.remainingCalories < 0;
@@ -19,15 +22,15 @@ export function DailySummaryBar({ summary, settings }: DailySummaryBarProps) {
   const drinkShare = summary.totalCalories ? Math.min(100, (summary.drinkCalories / summary.totalCalories) * 100) : 0;
 
   return (
-    <section aria-label="Résumé nutritionnel du jour" className="space-y-4">
+    <section aria-label="Résumé nutritionnel de la journée" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#718675]">Votre tableau de bord</p>
-          <h2 className="mt-1 font-display text-lg font-bold tracking-[-.03em] text-[#1d3325] sm:text-xl">Les indicateurs du jour</h2>
+          <h2 className="mt-1 font-display text-lg font-bold tracking-[-.03em] text-[#1d3325] sm:text-xl">Les indicateurs de la journée</h2>
           <p className="mt-0.5 text-xs text-[#7d897e]">Une lecture simple de vos apports et de votre activité.</p>
         </div>
         <span className="inline-flex items-center gap-2 rounded-full border border-[#dce9d5] bg-[#f0f6eb] px-3 py-1.5 text-[10px] font-bold text-[#3d714b]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#63a56b]" /> Mis à jour avec le journal
+          <span className="h-1.5 w-1.5 rounded-full bg-[#63a56b]" /> {selectedDateLabel}
         </span>
       </div>
 
@@ -108,7 +111,7 @@ export function DailySummaryBar({ summary, settings }: DailySummaryBarProps) {
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf0e7] text-[#637b50]"><Scale className="h-4 w-4" /></span>
               Activité du journal
             </div>
-            <span className="rounded-full bg-[#f1f5ed] px-2 py-1 text-[9px] font-bold text-[#69816b]">AUJOURD'HUI</span>
+            <span className="rounded-full bg-[#f1f5ed] px-2 py-1 text-[9px] font-bold text-[#69816b]">JOURNÉE SUIVIE</span>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div>
