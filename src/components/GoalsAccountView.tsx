@@ -1,8 +1,77 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Check, Cloud, Download, Droplets, Flame, LogOut, RefreshCw, RotateCcw, ShieldCheck, Target, UploadCloud, UserRound } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import type { IntakeEntry, UserSettings, UXProfile } from '../types/nutrition';
+import type { IntakeEntry, UserSettings, UXDisplaySettings, UXProfile } from '../types/nutrition';
 import { exportEntriesToCsv } from '../utils/nutrition';
+
+type UXOption<Key extends string> = {
+  key: Key;
+  label: string;
+  description: string;
+};
+
+interface UXOptionGroupProps<Key extends string> {
+  title: string;
+  idPrefix: string;
+  options: UXOption<Key>[];
+  values: Record<Key, boolean>;
+  onToggle: (key: Key, checked: boolean) => void;
+}
+
+function UXOptionGroup<Key extends string>({
+  title,
+  idPrefix,
+  options,
+  values,
+  onToggle,
+}: UXOptionGroupProps<Key>) {
+  return (
+    <fieldset className="min-w-0 rounded-2xl border border-[#e5ebdf] bg-white p-3.5">
+      <legend className="px-1 text-xs font-bold text-[#264b32]">{title}</legend>
+      <div className="mt-1 grid gap-2 sm:grid-cols-2">
+        {options.map((option) => (
+          <label key={option.key} htmlFor={`${idPrefix}-${option.key}`} className="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border border-[#edf0e8] bg-[#fffefa] p-3 transition hover:border-[#cbdcc3]">
+            <input
+              id={`${idPrefix}-${option.key}`}
+              type="checkbox"
+              checked={values[option.key]}
+              onChange={(event) => onToggle(option.key, event.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#28714b]"
+            />
+            <span className="min-w-0">
+              <span className="block text-[11px] font-bold text-[#263b2d]">{option.label}</span>
+              <span className="mt-0.5 block text-[10px] leading-4 text-[#7b887d]">{option.description}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const JOURNAL_CARD_OPTIONS: UXOption<keyof UXDisplaySettings['journalCards']>[] = [
+  { key: 'guidance', label: 'Conseil de suivi', description: 'Le bloc d’accompagnement sur le journal.' },
+  { key: 'dailySummary', label: 'Résumé nutritionnel', description: 'La synthèse des apports du jour.' },
+  { key: 'quickAdd', label: 'Ajout rapide', description: 'Les aliments et boissons favoris.' },
+  { key: 'dayOverview', label: 'Votre journée', description: 'Les calories restantes et les volumes enregistrés.' },
+];
+
+const TREND_CARD_OPTIONS: UXOption<keyof UXDisplaySettings['trendCards']>[] = [
+  { key: 'frequentItems', label: 'Habitudes fréquentes', description: 'Les aliments et boissons les plus enregistrés.' },
+  { key: 'goalSummary', label: 'Repères de suivi', description: 'La synthèse des objectifs sur la période.' },
+];
+
+const TREND_CHART_OPTIONS: UXOption<keyof UXDisplaySettings['trendCharts']>[] = [
+  { key: 'calories', label: 'Graphique calorique', description: 'Les apports caloriques jour par jour.' },
+  { key: 'hydration', label: 'Graphique hydrique', description: 'Les volumes de boissons jour par jour.' },
+];
+
+const TREND_INDICATOR_OPTIONS: UXOption<keyof UXDisplaySettings['trendIndicators']>[] = [
+  { key: 'avgCalories', label: 'Moyenne calorique', description: 'Les calories moyennes par jour renseigné.' },
+  { key: 'avgHydration', label: 'Hydratation moyenne', description: 'Le volume moyen par jour renseigné.' },
+  { key: 'trackedDays', label: 'Jours renseignés', description: 'Le nombre de jours avec au moins une prise.' },
+  { key: 'recordedEntries', label: 'Prises enregistrées', description: 'Le nombre de prises et leur évolution.' },
+];
 
 interface GoalsAccountViewProps {
   settings: UserSettings;
@@ -16,6 +85,8 @@ interface GoalsAccountViewProps {
   onResetDemo: () => void;
   uxProfile: UXProfile;
   onChangeUxProfile: (profile: UXProfile) => void;
+  uxDisplaySettings: UXDisplaySettings;
+  onChangeUxDisplaySettings: (settings: UXDisplaySettings) => void;
 }
 
 export function GoalsAccountView({
@@ -30,6 +101,8 @@ export function GoalsAccountView({
   onResetDemo,
   uxProfile,
   onChangeUxProfile,
+  uxDisplaySettings,
+  onChangeUxDisplaySettings,
 }: GoalsAccountViewProps) {
   const [calorieGoal, setCalorieGoal] = useState(String(settings.dailyCalorieGoal));
   const [hydrationGoal, setHydrationGoal] = useState(String(settings.dailyHydrationGoalMl));
@@ -45,6 +118,34 @@ export function GoalsAccountView({
     setCalorieGoal(String(settings.dailyCalorieGoal));
     setHydrationGoal(String(settings.dailyHydrationGoalMl));
   }, [settings.dailyCalorieGoal, settings.dailyHydrationGoalMl]);
+
+  const updateJournalCard = (key: keyof UXDisplaySettings['journalCards'], checked: boolean) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      journalCards: { ...uxDisplaySettings.journalCards, [key]: checked },
+    });
+  };
+
+  const updateTrendCard = (key: keyof UXDisplaySettings['trendCards'], checked: boolean) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      trendCards: { ...uxDisplaySettings.trendCards, [key]: checked },
+    });
+  };
+
+  const updateTrendChart = (key: keyof UXDisplaySettings['trendCharts'], checked: boolean) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      trendCharts: { ...uxDisplaySettings.trendCharts, [key]: checked },
+    });
+  };
+
+  const updateTrendIndicator = (key: keyof UXDisplaySettings['trendIndicators'], checked: boolean) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      trendIndicators: { ...uxDisplaySettings.trendIndicators, [key]: checked },
+    });
+  };
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -194,7 +295,7 @@ export function GoalsAccountView({
             <p data-ux-display="guided" className="mt-1 text-xs leading-5 text-[#7b887d]">Choisissez la présentation qui vous convient. Ce réglage ne modifie ni vos prises, ni vos objectifs nutritionnels.</p>
           </div>
         </div>
-        <div role="radiogroup" aria-labelledby="ux-profile-heading" className="mt-4 grid gap-2.5 sm:grid-cols-3">
+        <div role="radiogroup" aria-labelledby="ux-profile-heading" className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
           <label className={`flex min-h-[104px] cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition ${uxProfile === 'essential' ? 'border-[#43855a] bg-[#edf4e8] shadow-[0_0_0_2px_rgba(67,133,90,.10)]' : 'border-[#e7ece2] bg-white hover:border-[#cbdcc3]'}`}>
             <input id="ux-profile-essential" type="radio" name="ux-profile" value="essential" checked={uxProfile === 'essential'} onChange={() => onChangeUxProfile('essential')} className="mt-1 h-4 w-4 shrink-0 accent-[#28714b]" />
             <span className="min-w-0">
@@ -217,8 +318,33 @@ export function GoalsAccountView({
               <span className="mt-1 block text-[11px] leading-5 text-[#718075]">Les valeurs par portion et les informations plus précises.</span>
             </span>
           </label>
+          <label className={`flex min-h-[104px] cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition ${uxProfile === 'custom' ? 'border-[#43855a] bg-[#edf4e8] shadow-[0_0_0_2px_rgba(67,133,90,.10)]' : 'border-[#e7ece2] bg-white hover:border-[#cbdcc3]'}`}>
+            <input id="ux-profile-custom" type="radio" name="ux-profile" value="custom" checked={uxProfile === 'custom'} onChange={() => onChangeUxProfile('custom')} className="mt-1 h-4 w-4 shrink-0 accent-[#28714b]" />
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-[#1d3325]">Personnalisé</span>
+              <span className="mt-1 block text-[11px] leading-5 text-[#718075]">Choisissez précisément les cartes, graphiques et indicateurs visibles.</span>
+              <span className="mt-2 inline-flex rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-bold text-[#3d714b]">Réglages indépendants</span>
+            </span>
+          </label>
         </div>
-        <p className="mt-3 text-[10px] leading-4 text-slate-400">Préférence enregistrée sur cet appareil, indépendamment de votre compte Google.</p>
+        {uxProfile === 'custom' && (
+          <div id="ux-custom-settings" className="mt-5 space-y-4 rounded-2xl border border-[#dce8d4] bg-[#f7f9f4] p-4 sm:p-5">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-[#1d3325]">Composez votre écran</h3>
+                <p className="mt-1 text-[11px] leading-5 text-[#7b887d]">Chaque option agit séparément. Les modifications sont appliquées et enregistrées immédiatement.</p>
+              </div>
+              <span className="text-[10px] font-semibold text-[#4d7759]">12 éléments réglables</span>
+            </div>
+            <div className="grid gap-3 xl:grid-cols-2">
+              <UXOptionGroup title="Cartes du journal" idPrefix="ux-custom-journal" options={JOURNAL_CARD_OPTIONS} values={uxDisplaySettings.journalCards} onToggle={updateJournalCard} />
+              <UXOptionGroup title="Cartes des tendances" idPrefix="ux-custom-cards" options={TREND_CARD_OPTIONS} values={uxDisplaySettings.trendCards} onToggle={updateTrendCard} />
+              <UXOptionGroup title="Graphiques" idPrefix="ux-custom-charts" options={TREND_CHART_OPTIONS} values={uxDisplaySettings.trendCharts} onToggle={updateTrendChart} />
+              <UXOptionGroup title="Indicateurs" idPrefix="ux-custom-indicators" options={TREND_INDICATOR_OPTIONS} values={uxDisplaySettings.trendIndicators} onToggle={updateTrendIndicator} />
+            </div>
+          </div>
+        )}
+        <p className="mt-3 text-[10px] leading-4 text-slate-400">Préférence enregistrée sur cet appareil, indépendamment de votre compte Google. Les sélections personnalisées sont conservées même lorsque vous utilisez un autre profil.</p>
       </section>
 
       <div className="grid items-start gap-5 xl:grid-cols-12">
