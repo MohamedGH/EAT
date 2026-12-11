@@ -45,11 +45,34 @@ async function blockRemoteServices(page) {
 }
 
 async function assertNoHorizontalOverflow(page, label) {
-  const measurements = await page.evaluate(() => ({
-    viewport: document.documentElement.clientWidth,
-    document: document.documentElement.scrollWidth,
-    body: document.body.scrollWidth,
-  }));
+  const measurements = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    const offenders = Array.from(document.querySelectorAll('body *'))
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+        return {
+          tag: element.tagName.toLowerCase(),
+          id: element.id || null,
+          className: typeof element.className === 'string' ? element.className.slice(0, 140) : '',
+          text: element.textContent?.trim().replace(/\\s+/g, ' ').slice(0, 70) ?? '',
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          position: style.position,
+        };
+      })
+      .filter((element) => element.right > viewport + 1 && element.width > 0 && element.position !== 'fixed')
+      .sort((a, b) => b.right - a.right)
+      .slice(0, 12);
+
+    return {
+      viewport,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      offenders,
+    };
+  });
   assert.ok(
     measurements.document <= measurements.viewport + 1
       && measurements.body <= measurements.viewport + 1,
