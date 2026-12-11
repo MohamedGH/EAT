@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Apple, Calculator, Check, ChevronDown, Clock, Coffee, Minus, Plus, Scale, Search, Sparkles, Utensils, X } from 'lucide-react';
 import type {
   CatalogItem,
@@ -95,7 +95,7 @@ export function EntryComposer({
     setTimeStr(getCurrentTimeStr());
   }, [editingEntry, prefillItem, defaultDateKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (mode !== 'modal' || !isOpen) return;
 
     previousFocusRef.current = document.activeElement instanceof HTMLElement
@@ -113,12 +113,8 @@ export function EntryComposer({
       'summary',
       '[tabindex]:not([tabindex="-1"])',
     ].join(',');
-    const focusFrame = window.requestAnimationFrame(() => {
-      const initialFocus = dialogRef.current?.querySelector<HTMLElement>(
-        '[autofocus], input:not([type="hidden"]), button:not([disabled])'
-      );
-      initialFocus?.focus({ preventScroll: true });
-    });
+    dialogRef.current?.querySelector<HTMLElement>('#entry-name-modal')
+      ?.focus({ preventScroll: true });
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -151,7 +147,6 @@ export function EntryComposer({
 
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', onKeyDown);
       if (previousFocusRef.current?.isConnected) {
