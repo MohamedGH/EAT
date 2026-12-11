@@ -219,20 +219,8 @@ async function testDesktop(browser) {
     assert.equal(await page.getByRole('heading', { name: 'Ajout rapide' }).count(), 0,
       'The hidden quick-add card should not be rendered in the journal.');
     await page.getByRole('heading', { name: 'Votre journée' }).waitFor({ state: 'visible' });
-    const journalOrder = await page.locator('aside [data-custom-order^="journal-"]').evaluateAll((items) =>
-      items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
-    assert.deepEqual(journalOrder, ['journal-quickAdd', 'journal-guidance', 'journal-dayOverview'],
-      'The custom journal order should be applied to visible cards.');
     await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Tendances' }).click();
     await page.getByRole('heading', { name: 'Votre évolution' }).waitFor({ state: 'visible' });
-    const chartOrder = await page.locator('[data-testid="trend-content-layout"] [data-custom-order^="trend-chart-"]').evaluateAll((items) =>
-      items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
-    assert.deepEqual(chartOrder, ['trend-chart-hydration', 'trend-chart-calories'],
-      'The custom chart order should be applied to the trends view.');
-    const indicatorOrder = await page.locator('[data-custom-order^="indicator-"]').evaluateAll((items) =>
-      items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
-    assert.deepEqual(indicatorOrder, ['indicator-avgHydration', 'indicator-avgCalories', 'indicator-trackedDays', 'indicator-recordedEntries'],
-      'The custom indicator order should be applied to the trends view.');
     assert.equal(await page.getByRole('heading', { name: 'Apports caloriques par jour' }).count(), 0,
       'The calorie chart should be hidden without hiding the hydration chart.');
     await page.getByRole('heading', { name: 'Hydratation quotidienne' }).waitFor({ state: 'visible' });
@@ -241,13 +229,34 @@ async function testDesktop(browser) {
     await page.getByText('Hydratation moyenne', { exact: true }).waitFor({ state: 'visible' });
     await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
-    await page.locator('#ux-profile-guided').check();
+    await page.locator('#ux-profile-custom').check();
+    await page.locator('#ux-custom-journal-quickAdd').check();
+    await page.locator('#ux-custom-charts-calories').check();
+    await page.locator('#ux-custom-indicators-avgCalories').check();
+
     await nav.getByRole('button', { name: 'Journal' }).click();
     await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
     await page.getByRole('heading', { name: 'Ajout rapide' }).waitFor({ state: 'visible' });
+    const journalOrder = await page.locator('aside [data-custom-order^="journal-"]').evaluateAll((items) =>
+      items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
+    assert.deepEqual(journalOrder, ['journal-quickAdd', 'journal-guidance', 'journal-dayOverview'],
+      'The custom journal order should be applied to visible cards.');
+
     await nav.getByRole('button', { name: 'Tendances' }).click();
     await page.getByRole('heading', { name: 'Apports caloriques par jour' }).waitFor({ state: 'visible' });
     await page.getByText('Moyenne calorique', { exact: true }).waitFor({ state: 'visible' });
+    const chartOrder = await page.locator('[data-testid="trend-content-layout"] [data-custom-order^="trend-chart-"]').evaluateAll((items) =>
+      items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
+    assert.deepEqual(chartOrder, ['trend-chart-hydration', 'trend-chart-calories'],
+      'The custom chart order should be applied to the trends view.');
+    const trendCardsOrder = await page.locator('[data-testid="trend-content-layout"] [data-custom-order^="trend-card-"]').evaluateAll((items) =>
+      items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
+    assert.deepEqual(trendCardsOrder, ['trend-card-goalSummary', 'trend-card-frequentItems'],
+      'The custom trend card order should be applied to the trends view.');
+    const indicatorOrder = await page.locator('[data-custom-order^="indicator-"]').evaluateAll((items) =>
+      items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
+    assert.deepEqual(indicatorOrder, ['indicator-avgHydration', 'indicator-avgCalories', 'indicator-trackedDays', 'indicator-recordedEntries'],
+      'The custom indicator order should be applied to the trends view.');
     await nav.getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
     await page.locator('#ux-profile-custom').check();
