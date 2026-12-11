@@ -105,6 +105,12 @@ async function testDesktop(browser) {
     await assertNoHorizontalOverflow(page, 'Accueil desktop');
     await assertAccessibleControls(page, 'Accueil desktop');
 
+    const dateButtons = page.getByRole('group', { name: 'Sélection rapide du jour' }).getByRole('button');
+    await dateButtons.nth(5).click();
+    await page.getByText('Repère calorique · Hier').waitFor({ state: 'visible' });
+    await page.getByText('Hier', { exact: true }).waitFor({ state: 'visible' });
+    await dateButtons.nth(6).click();
+
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     await nav.getByRole('button', { name: 'Catalogue' }).click();
     await page.getByRole('heading', { name: 'Votre bibliothèque alimentaire' }).waitFor({ state: 'visible' });
@@ -133,7 +139,7 @@ async function testDesktop(browser) {
     assert.equal(await page.locator('#entry-name-modal').evaluate((input) => document.activeElement === input), true,
       'The first field should receive focus when the dialog opens.');
 
-    const lastFocusable = dialog.locator('button:not([disabled]), input:not([disabled]), select:not([disabled]), summary').last();
+    const lastFocusable = dialog.locator('button:not([disabled]):visible, input:not([disabled]):visible, select:not([disabled]):visible, summary:visible').last();
     await lastFocusable.focus();
     await page.keyboard.press('Tab');
     assert.equal(
@@ -173,7 +179,7 @@ async function testDesktop(browser) {
 }
 
 async function testMobile(browser) {
-  const { context, page, pageErrors } = await preparePage(browser, { width: 390, height: 844 });
+  const { context, page, pageErrors } = await preparePage(browser, { width: 360, height: 800 });
   try {
     const mobileNav = page.getByRole('navigation', { name: 'Navigation mobile' });
     await mobileNav.waitFor({ state: 'visible' });
