@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Check, Cloud, Download, Droplets, Flame, LogOut, RefreshCw, RotateCcw, ShieldCheck, Target, UploadCloud, UserRound } from 'lucide-react';
+import { Activity, Check, ChevronDown, ChevronUp, Cloud, Download, Droplets, Flame, GripVertical, LogOut, RefreshCw, RotateCcw, ShieldCheck, Target, UploadCloud, UserRound } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import type { IntakeEntry, UserSettings, UXDisplaySettings, UXProfile } from '../types/nutrition';
+import type { IntakeEntry, UserSettings, UXDisplaySettings, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator, UXProfile } from '../types/nutrition';
 import { exportEntriesToCsv } from '../utils/nutrition';
 
 type UXOption<Key extends string> = {
@@ -15,7 +15,19 @@ interface UXOptionGroupProps<Key extends string> {
   idPrefix: string;
   options: UXOption<Key>[];
   values: Record<Key, boolean>;
+  order: Key[];
   onToggle: (key: Key, checked: boolean) => void;
+  onReorder: (source: Key, target: Key) => void;
+}
+
+function moveOrderedKey<Key extends string>(order: Key[], source: Key, target: Key): Key[] {
+  const next = [...order];
+  const sourceIndex = next.indexOf(source);
+  const targetIndex = next.indexOf(target);
+  if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return next;
+  next.splice(sourceIndex, 1);
+  next.splice(next.indexOf(target), 0, source);
+  return next;
 }
 
 function UXOptionGroup<Key extends string>({
@@ -23,50 +35,82 @@ function UXOptionGroup<Key extends string>({
   idPrefix,
   options,
   values,
+  order,
   onToggle,
+  onReorder,
 }: UXOptionGroupProps<Key>) {
+  const orderedOptions = [...options].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+
   return (
     <fieldset className="min-w-0 rounded-2xl border border-[#e5ebdf] bg-white p-3.5">
       <legend className="px-1 text-xs font-bold text-[#264b32]">{title}</legend>
-      <div className="mt-1 grid gap-2 sm:grid-cols-2">
-        {options.map((option) => (
-          <label key={option.key} htmlFor={`${idPrefix}-${option.key}`} className="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border border-[#edf0e8] bg-[#fffefa] p-3 transition hover:border-[#cbdcc3]">
-            <input
-              id={`${idPrefix}-${option.key}`}
-              type="checkbox"
-              checked={values[option.key]}
-              onChange={(event) => onToggle(option.key, event.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#28714b]"
-            />
-            <span className="min-w-0">
-              <span className="block text-[11px] font-bold text-[#263b2d]">{option.label}</span>
-              <span className="mt-0.5 block text-[10px] leading-4 text-[#7b887d]">{option.description}</span>
+      <p className="mt-1 px-1 text-[10px] leading-4 text-[#89958b]">Glissez une carte ou utilisez les flèches pour modifier l’ordre.</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {orderedOptions.map((option, index) => (
+          <div
+            key={option.key}
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', option.key);
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              const source = event.dataTransfer.getData('text/plain') as Key;
+              if (source && source !== option.key) onReorder(source, option.key);
+            }}
+            className="flex min-w-0 items-center gap-2 rounded-xl border border-[#edf0e8] bg-[#fffefa] p-3 transition hover:border-[#cbdcc3] active:cursor-grabbing"
+          >
+            <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-[#a2aea3]" aria-hidden="true" />
+            <label htmlFor={`${idPrefix}-${option.key}`} className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+              <input
+                id={`${idPrefix}-${option.key}`}
+                type="checkbox"
+                checked={values[option.key]}
+                onChange={(event) => onToggle(option.key, event.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#28714b]"
+              />
+              <span className="min-w-0">
+                <span className="block text-[11px] font-bold text-[#263b2d]">{option.label}</span>
+                <span className="mt-0.5 block text-[10px] leading-4 text-[#7b887d]">{option.description}</span>
+              </span>
+            </label>
+            <span className="flex shrink-0 flex-col gap-0.5">
+              <button type="button" disabled={index === 0} onClick={() => onReorder(option.key, orderedOptions[index - 1].key)} aria-label={`Monter ${option.label}`} className="flex h-6 w-6 items-center justify-center rounded-md text-[#718075] hover:bg-[#edf4e8] disabled:cursor-not-allowed disabled:opacity-25">
+                <ChevronUp className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" disabled={index === orderedOptions.length - 1} onClick={() => onReorder(option.key, orderedOptions[index + 1].key)} aria-label={`Descendre ${option.label}`} className="flex h-6 w-6 items-center justify-center rounded-md text-[#718075] hover:bg-[#edf4e8] disabled:cursor-not-allowed disabled:opacity-25">
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
             </span>
-          </label>
+          </div>
         ))}
       </div>
     </fieldset>
   );
 }
 
-const JOURNAL_CARD_OPTIONS: UXOption<keyof UXDisplaySettings['journalCards']>[] = [
+const JOURNAL_CARD_OPTIONS: UXOption<UXJournalSidebarCard>[] = [
   { key: 'guidance', label: 'Conseil de suivi', description: 'Le bloc d’accompagnement sur le journal.' },
-  { key: 'dailySummary', label: 'Résumé nutritionnel', description: 'La synthèse des apports du jour.' },
   { key: 'quickAdd', label: 'Ajout rapide', description: 'Les aliments et boissons favoris.' },
   { key: 'dayOverview', label: 'Votre journée', description: 'Les calories restantes et les volumes enregistrés.' },
 ];
 
-const TREND_CARD_OPTIONS: UXOption<keyof UXDisplaySettings['trendCards']>[] = [
+const TREND_CARD_OPTIONS: UXOption<UXTrendCard>[] = [
   { key: 'frequentItems', label: 'Habitudes fréquentes', description: 'Les aliments et boissons les plus enregistrés.' },
   { key: 'goalSummary', label: 'Repères de suivi', description: 'La synthèse des objectifs sur la période.' },
 ];
 
-const TREND_CHART_OPTIONS: UXOption<keyof UXDisplaySettings['trendCharts']>[] = [
+const TREND_CHART_OPTIONS: UXOption<UXTrendChart>[] = [
   { key: 'calories', label: 'Graphique calorique', description: 'Les apports caloriques jour par jour.' },
   { key: 'hydration', label: 'Graphique hydrique', description: 'Les volumes de boissons jour par jour.' },
 ];
 
-const TREND_INDICATOR_OPTIONS: UXOption<keyof UXDisplaySettings['trendIndicators']>[] = [
+const TREND_INDICATOR_OPTIONS: UXOption<UXTrendIndicator>[] = [
   { key: 'avgCalories', label: 'Moyenne calorique', description: 'Les calories moyennes par jour renseigné.' },
   { key: 'avgHydration', label: 'Hydratation moyenne', description: 'Le volume moyen par jour renseigné.' },
   { key: 'trackedDays', label: 'Jours renseignés', description: 'Le nombre de jours avec au moins une prise.' },
@@ -126,10 +170,24 @@ export function GoalsAccountView({
     });
   };
 
+  const reorderJournalCard = (source: UXJournalSidebarCard, target: UXJournalSidebarCard) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      journalCardOrder: moveOrderedKey(uxDisplaySettings.journalCardOrder, source, target),
+    });
+  };
+
   const updateTrendCard = (key: keyof UXDisplaySettings['trendCards'], checked: boolean) => {
     onChangeUxDisplaySettings({
       ...uxDisplaySettings,
       trendCards: { ...uxDisplaySettings.trendCards, [key]: checked },
+    });
+  };
+
+  const reorderTrendCard = (source: UXTrendCard, target: UXTrendCard) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      trendCardOrder: moveOrderedKey(uxDisplaySettings.trendCardOrder, source, target),
     });
   };
 
@@ -140,10 +198,24 @@ export function GoalsAccountView({
     });
   };
 
+  const reorderTrendChart = (source: UXTrendChart, target: UXTrendChart) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      trendChartOrder: moveOrderedKey(uxDisplaySettings.trendChartOrder, source, target),
+    });
+  };
+
   const updateTrendIndicator = (key: keyof UXDisplaySettings['trendIndicators'], checked: boolean) => {
     onChangeUxDisplaySettings({
       ...uxDisplaySettings,
       trendIndicators: { ...uxDisplaySettings.trendIndicators, [key]: checked },
+    });
+  };
+
+  const reorderTrendIndicator = (source: UXTrendIndicator, target: UXTrendIndicator) => {
+    onChangeUxDisplaySettings({
+      ...uxDisplaySettings,
+      trendIndicatorOrder: moveOrderedKey(uxDisplaySettings.trendIndicatorOrder, source, target),
     });
   };
 
@@ -337,10 +409,16 @@ export function GoalsAccountView({
               <span className="text-[10px] font-semibold text-[#4d7759]">12 éléments réglables</span>
             </div>
             <div className="grid gap-3 xl:grid-cols-2">
-              <UXOptionGroup title="Cartes du journal" idPrefix="ux-custom-journal" options={JOURNAL_CARD_OPTIONS} values={uxDisplaySettings.journalCards} onToggle={updateJournalCard} />
-              <UXOptionGroup title="Cartes des tendances" idPrefix="ux-custom-cards" options={TREND_CARD_OPTIONS} values={uxDisplaySettings.trendCards} onToggle={updateTrendCard} />
-              <UXOptionGroup title="Graphiques" idPrefix="ux-custom-charts" options={TREND_CHART_OPTIONS} values={uxDisplaySettings.trendCharts} onToggle={updateTrendChart} />
-              <UXOptionGroup title="Indicateurs" idPrefix="ux-custom-indicators" options={TREND_INDICATOR_OPTIONS} values={uxDisplaySettings.trendIndicators} onToggle={updateTrendIndicator} />
+              <div className="space-y-3">
+                <UXOptionGroup title="Cartes latérales du journal" idPrefix="ux-custom-journal" options={JOURNAL_CARD_OPTIONS} values={uxDisplaySettings.journalCards} order={uxDisplaySettings.journalCardOrder} onToggle={updateJournalCard} onReorder={reorderJournalCard} />
+                <label htmlFor="ux-custom-journal-dailySummary" className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#e5ebdf] bg-white p-3.5">
+                  <input id="ux-custom-journal-dailySummary" type="checkbox" checked={uxDisplaySettings.journalCards.dailySummary} onChange={(event) => updateJournalCard('dailySummary', event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#28714b]" />
+                  <span><span className="block text-[11px] font-bold text-[#263b2d]">Résumé nutritionnel</span><span className="mt-0.5 block text-[10px] leading-4 text-[#7b887d]">Bandeau situé sous la date du journal (position fixe).</span></span>
+                </label>
+              </div>
+              <UXOptionGroup title="Cartes des tendances" idPrefix="ux-custom-cards" options={TREND_CARD_OPTIONS} values={uxDisplaySettings.trendCards} order={uxDisplaySettings.trendCardOrder} onToggle={updateTrendCard} onReorder={reorderTrendCard} />
+              <UXOptionGroup title="Graphiques" idPrefix="ux-custom-charts" options={TREND_CHART_OPTIONS} values={uxDisplaySettings.trendCharts} order={uxDisplaySettings.trendChartOrder} onToggle={updateTrendChart} onReorder={reorderTrendChart} />
+              <UXOptionGroup title="Indicateurs" idPrefix="ux-custom-indicators" options={TREND_INDICATOR_OPTIONS} values={uxDisplaySettings.trendIndicators} order={uxDisplaySettings.trendIndicatorOrder} onToggle={updateTrendIndicator} onReorder={reorderTrendIndicator} />
             </div>
           </div>
         )}
