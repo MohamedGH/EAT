@@ -84,22 +84,22 @@ export function CatalogView({
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-emerald-100 text-emerald-900">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-[#e4efdc] text-[#194c31]">
             <BookOpen className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-emerald-800">Vos repères nutritionnels</p>
-            <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Catalogue alimentaire</h1>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">Retrouvez vos aliments et boissons, puis ajoutez-les au journal sans ressaisir leurs valeurs.</p>
+            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#286444]">Vos repères nutritionnels</p>
+            <h1 className="mt-1 font-display text-2xl font-bold tracking-[-.04em] text-[#1d3325] sm:text-3xl">Votre bibliothèque alimentaire</h1>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#7b887d]">Retrouvez vos aliments et boissons, puis ajoutez-les au journal sans ressaisir leurs valeurs.</p>
           </div>
         </div>
         <div className="flex gap-2 sm:pb-1">
-          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center shadow-sm">
-            <strong className="block font-mono-num text-base text-slate-900">{catalog.length}</strong>
+          <span className="rounded-xl border border-[#e4eadf] bg-white px-3 py-2 text-center shadow-sm">
+            <strong className="block font-mono-num text-base text-[#1d3325]">{catalog.length}</strong>
             <span className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Repères</span>
           </span>
-          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center shadow-sm">
-            <strong className="block font-mono-num text-base text-emerald-800">{customCount}</strong>
+          <span className="rounded-xl border border-[#e4eadf] bg-white px-3 py-2 text-center shadow-sm">
+            <strong className="block font-mono-num text-base text-[#286444]">{customCount}</strong>
             <span className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Personnels</span>
           </span>
         </div>
@@ -108,7 +108,7 @@ export function CatalogView({
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
         <section className="min-w-0">
           <div className="surface-card overflow-hidden">
-            <div className="border-b border-slate-100 p-4 sm:p-5">
+            <div className="border-b border-[#edf0e8] p-4 sm:p-5">
               <div className="flex flex-col gap-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -120,7 +120,7 @@ export function CatalogView({
                     aria-label="Rechercher dans le catalogue"
                     className="field-control pl-10 pr-10"
                   />
-                  {search && <button type="button" onClick={() => setSearch('')} aria-label="Effacer la recherche" className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>}
+                  {search && <button type="button" onClick={() => setSearch('')} aria-label="Effacer la recherche" className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-[#f0f3ec]"><X className="h-4 w-4" /></button>}
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer le catalogue">
@@ -129,8 +129,8 @@ export function CatalogView({
                       { id: 'food', label: 'Aliments', count: foodCount },
                       { id: 'drink', label: 'Boissons', count: drinkCount },
                     ] as const).map((tab) => (
-                      <button key={tab.id} type="button" onClick={() => setFilter(tab.id)} aria-pressed={filter === tab.id} className={`inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-xs font-bold transition ${filter === tab.id ? 'bg-emerald-800 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-500 hover:border-emerald-200 hover:text-emerald-900'}`}>
-                        {tab.label}<span className={`rounded-md px-1.5 py-0.5 text-[9px] ${filter === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-400'}`}>{tab.count}</span>
+                      <button key={tab.id} type="button" onClick={() => setFilter(tab.id)} aria-pressed={filter === tab.id} className={`inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-xs font-bold transition ${filter === tab.id ? 'bg-[#1d5b3b] text-white shadow-sm' : 'border border-[#e4eadf] bg-white text-[#7b887d] hover:border-[#d2e2ca] hover:text-[#194c31]'}`}>
+                        {tab.label}<span className={`rounded-md px-1.5 py-0.5 text-[9px] ${filter === tab.id ? 'bg-white/15 text-white' : 'bg-[#f0f3ec] text-slate-400'}`}>{tab.count}</span>
                       </button>
                     ))}
                   </div>
@@ -141,29 +141,29 @@ export function CatalogView({
 
             {filteredItems.length === 0 ? (
               <div className="px-6 py-12 text-center">
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500"><Search className="h-5 w-5" /></span>
-                <h3 className="mt-3 text-sm font-bold text-slate-800">Aucun repère trouvé</h3>
-                <p className="mt-1 text-xs text-slate-500">Essayez un autre terme ou retirez le filtre.</p>
-                <button type="button" onClick={() => { setSearch(''); setFilter('all'); }} className="mt-4 text-xs font-bold text-emerald-800 hover:text-emerald-950">Effacer les filtres</button>
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f0f3ec] text-[#7b887d]"><Search className="h-5 w-5" /></span>
+                <h3 className="mt-3 text-sm font-bold text-[#263b2d]">Aucun repère trouvé</h3>
+                <p className="mt-1 text-xs text-[#7b887d]">Essayez un autre terme ou retirez le filtre.</p>
+                <button type="button" onClick={() => { setSearch(''); setFilter('all'); }} className="mt-4 text-xs font-bold text-[#286444] hover:text-[#173d2b]">Effacer les filtres</button>
               </div>
             ) : (
-              <div className="grid gap-3 p-3 sm:grid-cols-2 sm:p-4">
+              <div className="grid gap-3 p-3 sm:grid-cols-2 sm:p-4 lg:gap-4">
                 {filteredItems.map((item) => {
                   const isDrink = item.category === 'drink';
                   const unit = formatWeightUnit(item.category);
                   const calories = computeCalories(item.defaultWeightPerUnit, item.kcalPer100);
                   const deleting = pendingDeleteId === item.id;
                   return (
-                    <article key={item.id} className="group flex min-w-0 flex-col rounded-2xl border border-slate-100 bg-white p-3.5 transition hover:-translate-y-0.5 hover:border-emerald-100 hover:shadow-[0_8px_24px_rgba(27,65,43,.07)]">
+                    <article key={item.id} className="group flex min-w-0 flex-col rounded-[1.35rem] border border-[#edf0e8] bg-[#fffefa] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-[#d3e2ca] hover:shadow-[0_12px_28px_rgba(27,65,43,.08)]">
                       <div className="flex items-start gap-3">
-                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-800'}`}>
+                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-[#edf4e8] text-[#286444]'}`}>
                           {isDrink ? <Droplets className="h-5 w-5" /> : <Utensils className="h-5 w-5" />}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <h3 className="truncate text-[13px] font-bold text-slate-800">{item.name}</h3>
+                          <h3 className="truncate text-[13px] font-bold text-[#263b2d]">{item.name}</h3>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-800'}`}>{isDrink ? 'Boisson' : 'Aliment'}</span>
-                            {item.isCustom && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[9px] font-bold text-violet-700">Personnel</span>}
+                            <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-[#edf4e8] text-[#286444]'}`}>{isDrink ? 'Boisson' : 'Aliment'}</span>
+                            {item.isCustom && <span className="rounded-md bg-[#edf4e8] px-1.5 py-0.5 text-[9px] font-bold text-[#4d7759]">Personnel</span>}
                           </div>
                         </div>
                         {item.isCustom && !deleting && (
@@ -172,24 +172,24 @@ export function CatalogView({
                           </button>
                         )}
                       </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50/90 p-2.5">
+                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#f7f8f3]/90 p-2.5">
                         <div>
                           <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Portion type</span>
-                          <span className="mt-1 block text-[11px] font-bold text-slate-700">{item.defaultWeightPerUnit} {unit} / {item.unitLabel}</span>
+                          <span className="mt-1 block text-[11px] font-bold text-[#536357]">{item.defaultWeightPerUnit} {unit} / {item.unitLabel}</span>
                         </div>
                         <div>
                           <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Calories / portion</span>
-                          <span className="mt-1 block font-mono-num text-[11px] font-bold text-slate-800">{calories} kcal</span>
+                          <span className="mt-1 block font-mono-num text-[11px] font-bold text-[#263b2d]">{calories} kcal</span>
                         </div>
                       </div>
                       {deleting ? (
                         <div className="mt-3 flex items-center gap-2">
                           <span className="min-w-0 flex-1 text-[10px] font-semibold text-rose-700">Supprimer ce repère ?</span>
-                          <button type="button" onClick={() => setPendingDeleteId(null)} className="min-h-8 rounded-lg px-2.5 text-[10px] font-bold text-slate-500 hover:bg-slate-100">Annuler</button>
+                          <button type="button" onClick={() => setPendingDeleteId(null)} className="min-h-8 rounded-lg px-2.5 text-[10px] font-bold text-[#7b887d] hover:bg-[#f0f3ec]">Annuler</button>
                           <button type="button" onClick={() => void handleDelete(item.id)} className="min-h-8 rounded-lg bg-rose-600 px-2.5 text-[10px] font-bold text-white hover:bg-rose-700">Confirmer</button>
                         </div>
                       ) : (
-                        <button type="button" onClick={() => onQuickAddFromCatalog(item)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-emerald-900">
+                        <button type="button" onClick={() => onQuickAddFromCatalog(item)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-[#16482f]">
                           <Plus className="h-3.5 w-3.5" /> Ajouter au journal
                         </button>
                       )}
@@ -203,15 +203,15 @@ export function CatalogView({
 
         <aside className="xl:sticky xl:top-24">
           <form onSubmit={handleCreate} className="surface-card overflow-hidden">
-            <div className="bg-gradient-to-br from-emerald-950 to-emerald-800 p-5 text-white">
+            <div className="bg-gradient-to-br from-[#112f22] via-[#17472f] to-[#276647] p-5 text-white">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10"><Sparkles className="h-4 w-4" /></span>
               <h2 className="mt-3 font-display text-lg font-bold">Votre propre repère</h2>
               <p className="mt-1 text-xs leading-5 text-emerald-50/75">Ajoutez une recette maison ou un produit qui ne figure pas dans le catalogue.</p>
             </div>
             <div className="space-y-4 p-5">
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100/80 p-1">
-                <button type="button" onClick={() => { setCategory('food'); if (unitLabel === 'verre') setUnitLabel('portion'); }} aria-pressed={category === 'food'} className={`min-h-9 rounded-lg text-xs font-bold transition ${category === 'food' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500'}`}>Aliment</button>
-                <button type="button" onClick={() => { setCategory('drink'); if (unitLabel === 'portion') setUnitLabel('verre'); }} aria-pressed={category === 'drink'} className={`min-h-9 rounded-lg text-xs font-bold transition ${category === 'drink' ? 'bg-white text-sky-800 shadow-sm' : 'text-slate-500'}`}>Boisson</button>
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#f1f3ed]/80 p-1">
+                <button type="button" onClick={() => { setCategory('food'); if (unitLabel === 'verre') setUnitLabel('portion'); }} aria-pressed={category === 'food'} className={`min-h-9 rounded-lg text-xs font-bold transition ${category === 'food' ? 'bg-white text-[#194c31] shadow-sm' : 'text-[#7b887d]'}`}>Aliment</button>
+                <button type="button" onClick={() => { setCategory('drink'); if (unitLabel === 'portion') setUnitLabel('verre'); }} aria-pressed={category === 'drink'} className={`min-h-9 rounded-lg text-xs font-bold transition ${category === 'drink' ? 'bg-white text-sky-800 shadow-sm' : 'text-[#7b887d]'}`}>Boisson</button>
               </div>
 
               <div>
@@ -235,15 +235,15 @@ export function CatalogView({
                 <input id="custom-item-kcal" type="number" step="any" min="0" max="950" value={kcalPer100} onChange={(event) => setKcalPer100(event.target.value)} required className="field-control font-mono-num" />
               </div>
 
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-3">
-                <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Estimation pour 1 {unitLabel || 'unité'}</span>
-                <p className="mt-1 font-mono-num text-xl font-bold text-emerald-950">{previewCalories.toLocaleString('fr-FR')} <span className="text-xs font-semibold text-emerald-800">kcal</span></p>
+              <div className="rounded-xl border border-[#dce9d5] bg-[#edf4e8]/70 px-3.5 py-3">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-[#3d714b]">Estimation pour 1 {unitLabel || 'unité'}</span>
+                <p className="mt-1 font-mono-num text-xl font-bold text-[#173d2b]">{previewCalories.toLocaleString('fr-FR')} <span className="text-xs font-semibold text-[#286444]">kcal</span></p>
               </div>
 
               {formError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-semibold text-rose-800">{formError}</p>}
-              {successMessage && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-800">{successMessage}</p>}
+              {successMessage && <p role="status" className="rounded-xl border border-[#d2e2ca] bg-[#edf4e8] px-3 py-2.5 text-xs font-semibold text-[#286444]">{successMessage}</p>}
 
-              <button type="submit" disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-60">
+              <button type="submit" disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#16482f] disabled:cursor-wait disabled:opacity-60">
                 {saving ? 'Ajout en cours…' : <><Plus className="h-4 w-4" /> Créer le repère personnel</>}
               </button>
             </div>
