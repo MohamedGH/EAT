@@ -127,7 +127,16 @@ export function EntryComposer({
       const dialog = dialogRef.current;
       if (!dialog) return;
       const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
-        .filter((element) => element.getClientRects().length > 0);
+        .filter((element) => {
+          const insideClosedDetails = element.closest('details:not([open])')
+            && element.tagName !== 'SUMMARY';
+          const style = window.getComputedStyle(element);
+          return !insideClosedDetails
+            && style.display !== 'none'
+            && style.visibility !== 'hidden'
+            && !element.closest('[hidden], [aria-hidden="true"]')
+            && element.getClientRects().length > 0;
+        });
       if (focusable.length === 0) {
         event.preventDefault();
         return;
