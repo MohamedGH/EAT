@@ -130,12 +130,14 @@ export function GoalsAccountView({
 
   const validGoals = Number(calorieGoal) >= 500 && Number(calorieGoal) <= 10000
     && Number(hydrationGoal) >= 250 && Number(hydrationGoal) <= 10000;
+  const goalsChanged = Number(calorieGoal) !== settings.dailyCalorieGoal
+    || Number(hydrationGoal) !== settings.dailyHydrationGoalMl;
 
   return (
     <div className="space-y-6">
-      <header className="flex items-start gap-3">
+      <header className="page-header">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-amber-100 text-amber-800"><Target className="h-5 w-5" /></span>
-        <div>
+        <div className="page-header-copy">
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-800">Personnalisez votre suivi</p>
           <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">Objectifs & compte</h1>
           <p className="mt-1 text-sm leading-6 text-[#7b887d]">Gérez vos repères quotidiens, votre sauvegarde et vos données.</p>
@@ -182,30 +184,35 @@ export function GoalsAccountView({
 
       <div className="grid items-start gap-5 xl:grid-cols-12">
         <form onSubmit={handleSave} className="surface-card space-y-5 p-5 sm:p-6 xl:col-span-7">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-5 w-5" /></span>
-            <div>
-              <h2 className="font-display text-base font-bold text-[#1d3325]">Objectifs quotidiens</h2>
-              <p className="mt-0.5 text-xs text-[#7b887d]">Définissez les repères affichés sur votre tableau de bord.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-5 w-5" /></span>
+              <div>
+                <h2 className="font-display text-base font-bold text-[#1d3325]">Objectifs quotidiens</h2>
+                <p className="mt-0.5 text-xs text-[#7b887d]">Définissez les repères affichés sur votre tableau de bord.</p>
+              </div>
             </div>
+            <span role="status" aria-live="polite" className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${goalsChanged ? 'bg-amber-50 text-amber-800' : 'bg-[#edf4e8] text-[#3d714b]'}`}>
+              {goalsChanged ? 'Modifications non enregistrées' : 'Objectifs à jour'}
+            </span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl border border-[#edf0e8] bg-[#f7f8f3]/70 p-4">
               <label htmlFor="goal-calories" className="field-label">Objectif calorique</label>
               <div className="relative">
-                <input id="goal-calories" type="number" step="1" min="500" max="10000" required value={calorieGoal} onChange={(event) => setCalorieGoal(event.target.value)} className="field-control pr-14 font-mono-num text-lg font-bold" />
+                <input id="goal-calories" type="number" step="1" min="500" max="10000" required value={calorieGoal} onChange={(event) => setCalorieGoal(event.target.value)} aria-invalid={calorieGoal === "" || Number(calorieGoal) < 500 || Number(calorieGoal) > 10000} aria-describedby="goal-calories-help" className="field-control pr-14 font-mono-num text-lg font-bold" />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">kcal/j</span>
               </div>
-              <p className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 500 à 10 000 kcal.</p>
+              <p id="goal-calories-help" className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 500 à 10 000 kcal.</p>
             </div>
             <div className="rounded-2xl border border-[#edf0e8] bg-[#f7f8f3]/70 p-4">
               <label htmlFor="goal-hydration" className="field-label">Objectif d’hydratation</label>
               <div className="relative">
-                <input id="goal-hydration" type="number" step="1" min="250" max="10000" required value={hydrationGoal} onChange={(event) => setHydrationGoal(event.target.value)} className="field-control pr-14 font-mono-num text-lg font-bold" />
+                <input id="goal-hydration" type="number" step="1" min="250" max="10000" required value={hydrationGoal} onChange={(event) => setHydrationGoal(event.target.value)} aria-invalid={hydrationGoal === "" || Number(hydrationGoal) < 250 || Number(hydrationGoal) > 10000} aria-describedby="goal-hydration-help" className="field-control pr-14 font-mono-num text-lg font-bold" />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">ml/j</span>
               </div>
-              <p className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 250 à 10 000 ml.</p>
+              <p id="goal-hydration-help" className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 250 à 10 000 ml.</p>
             </div>
           </div>
 
@@ -214,9 +221,9 @@ export function GoalsAccountView({
             <p className="mt-1.5 text-[11px] leading-5 text-[#194c31]/70">Ils servent à afficher votre progression dans CarnetCal. Ils ne constituent pas une recommandation nutritionnelle ou médicale.</p>
           </div>
 
-          <button type="submit" disabled={saving || !validGoals} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#16482f] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto">
+          <button type="submit" disabled={saving || !validGoals || !goalsChanged} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#16482f] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto">
             {saving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            {saving ? 'Enregistrement…' : 'Enregistrer mes objectifs'}
+            {saving ? 'Enregistrement…' : goalsChanged ? 'Enregistrer les modifications' : 'Objectifs à jour'}
           </button>
         </form>
 
