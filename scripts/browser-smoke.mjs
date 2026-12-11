@@ -190,6 +190,7 @@ async function testDesktop(browser) {
     await page.getByRole('button', { name: 'Monter Hydratation moyenne' }).click();
 
     await page.locator('#ux-custom-journal-quickAdd').uncheck();
+    await page.locator('#ux-custom-journal-dailySummary').uncheck();
     await page.locator('#ux-custom-charts-calories').uncheck();
     await page.locator('#ux-custom-indicators-avgCalories').uncheck();
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -200,6 +201,8 @@ async function testDesktop(browser) {
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
     assert.equal(await page.locator('#ux-custom-journal-quickAdd').isChecked(), false,
       'The selected journal cards should persist independently.');
+    assert.equal(await page.locator('#ux-custom-journal-dailySummary').isChecked(), false,
+      'The fixed-position journal summary preference should persist independently.');
     assert.equal(await page.locator('#ux-custom-charts-calories').isChecked(), false,
       'The selected charts should persist independently.');
     assert.equal(await page.locator('#ux-custom-indicators-avgCalories').isChecked(), false,
@@ -260,11 +263,8 @@ async function testDesktop(browser) {
     await nav.getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
     await page.locator('#ux-profile-custom').check();
-    assert.equal(await page.locator('#ux-custom-journal-quickAdd').isChecked(), false,
+    assert.equal(await page.locator('#ux-custom-journal-dailySummary').isChecked(), false,
       'Custom selections should remain saved when another profile is active.');
-    await page.locator('#ux-custom-journal-quickAdd').check();
-    await page.locator('#ux-custom-charts-calories').check();
-    await page.locator('#ux-custom-indicators-avgCalories').check();
     await page.locator('#ux-profile-guided').check();
 
     const calorieGoalInput = page.locator('#goal-calories');
