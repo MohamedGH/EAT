@@ -6,6 +6,11 @@ export type WeightMode = 'auto' | 'manual';
 
 export type UXProfile = 'essential' | 'guided' | 'detailed' | 'custom';
 
+export type UXJournalSidebarCard = 'guidance' | 'quickAdd' | 'dayOverview';
+export type UXTrendCard = 'frequentItems' | 'goalSummary';
+export type UXTrendChart = 'calories' | 'hydration';
+export type UXTrendIndicator = 'avgCalories' | 'avgHydration' | 'trackedDays' | 'recordedEntries';
+
 export interface UXDisplaySettings {
   journalCards: {
     guidance: boolean;
@@ -13,20 +18,24 @@ export interface UXDisplaySettings {
     quickAdd: boolean;
     dayOverview: boolean;
   };
+  journalCardOrder: UXJournalSidebarCard[];
   trendCards: {
     frequentItems: boolean;
     goalSummary: boolean;
   };
+  trendCardOrder: UXTrendCard[];
   trendCharts: {
     calories: boolean;
     hydration: boolean;
   };
+  trendChartOrder: UXTrendChart[];
   trendIndicators: {
     avgCalories: boolean;
     avgHydration: boolean;
     trackedDays: boolean;
     recordedEntries: boolean;
   };
+  trendIndicatorOrder: UXTrendIndicator[];
 }
 
 export interface CatalogItem {
