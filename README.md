@@ -43,7 +43,7 @@ bun run test:rules
 
 ## Synchronisation et historique
 
-Le journal cloud écoute les 300 prises les plus récentes. Les prises plus anciennes sont récupérées par pages de 300 éléments depuis le bouton « Voir les prises plus anciennes ». La requête utilise un index composite déclaré dans `firestore.indexes.json`.
+Le journal cloud écoute les 300 prises les plus récentes. Les prises plus anciennes sont récupérées par pages de 300 éléments depuis le bouton « Voir les prises plus anciennes ». La requête utilise un index composite déclaré dans `firestore.indexes.json`. L’export CSV parcourt toutes les pages du journal cloud, sans dépendre des pages déjà consultées dans l’interface.
 
 L'import local ignore les entrées de démonstration `seed_*`, traite l'historique par lots, crée des identifiants de migration stables et ignore les documents déjà importés lors d'une nouvelle tentative. Les anciennes données ne sont pas supprimées du stockage local à l'issue de l'import.
 

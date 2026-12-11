@@ -12,6 +12,7 @@ interface GoalsAccountViewProps {
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onImportLocalToCloud: () => Promise<number>;
+  onExportEntries: () => Promise<IntakeEntry[]>;
   onResetDemo: () => void;
 }
 
@@ -23,6 +24,7 @@ export function GoalsAccountView({
   onSignIn,
   onSignOut,
   onImportLocalToCloud,
+  onExportEntries,
   onResetDemo,
 }: GoalsAccountViewProps) {
   const [calorieGoal, setCalorieGoal] = useState(String(settings.dailyCalorieGoal));
@@ -31,6 +33,7 @@ export function GoalsAccountView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -58,22 +61,36 @@ export function GoalsAccountView({
     }
   };
 
-  const handleDownloadCsv = () => {
+  const handleDownloadCsv = async () => {
+    setStatusMsg(null);
+    setErrorMsg(null);
+    setExporting(true);
+    let downloadUrl: string | null = null;
+
     try {
-      const csv = exportEntriesToCsv(entries);
+      const exportEntries = await onExportEntries();
+      if (exportEntries.length === 0) {
+        setStatusMsg('Aucune prise à exporter.');
+        return;
+      }
+
+      const csv = exportEntriesToCsv(exportEntries);
       const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
+      downloadUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url;
+      link.href = downloadUrl;
       link.download = 'carnetcal-historique.csv';
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
-      setStatusMsg('Votre export CSV a été préparé.');
-      setErrorMsg(null);
+
+      const source = user ? 'depuis votre compte cloud' : 'depuis cet appareil';
+      setStatusMsg(`${exportEntries.length} prise(s) exportée(s) ${source}.`);
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "Impossible de préparer l'export.");
+    } finally {
+      if (downloadUrl) window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      setExporting(false);
     }
   };
 
@@ -237,13 +254,16 @@ export function GoalsAccountView({
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><Download className="h-4 w-4" /></span>
                 <div>
                   <h2 className="font-display text-sm font-bold text-[#1d3325]">Exporter vos données</h2>
-                  <p className="mt-0.5 text-[10px] text-[#7b887d]">Téléchargez les entrées actuellement chargées au format CSV.</p>
+                  <p className="mt-0.5 text-[10px] text-[#7b887d]">{user
+                    ? "Téléchargez l’intégralité de votre journal cloud, y compris les pages non affichées."
+                    : 'Téléchargez toutes les prises conservées sur cet appareil.'} Format CSV.</p>
                 </div>
               </div>
             </div>
             <div className="p-5">
-              <button type="button" onClick={handleDownloadCsv} disabled={entries.length === 0} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#e4eadf] bg-white px-4 text-xs font-bold text-[#536357] transition hover:border-violet-200 hover:bg-[#edf4e8]/50 disabled:cursor-not-allowed disabled:opacity-45">
-                <Download className="h-4 w-4" /> Télécharger l’historique CSV
+              <button type="button" onClick={handleDownloadCsv} disabled={exporting || entries.length === 0} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#e4eadf] bg-white px-4 text-xs font-bold text-[#536357] transition hover:border-violet-200 hover:bg-[#edf4e8]/50 disabled:cursor-not-allowed disabled:opacity-45">
+                {exporting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                {exporting ? 'Préparation du fichier…' : 'Télécharger l’historique CSV'}
               </button>
             </div>
           </section>

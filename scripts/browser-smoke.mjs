@@ -150,6 +150,13 @@ async function testDesktop(browser) {
     await assertNoHorizontalOverflow(page, 'Objectifs desktop');
     await assertAccessibleControls(page, 'Objectifs desktop');
 
+    const [csvDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Télécharger l’historique CSV' }).click(),
+    ]);
+    assert.equal(csvDownload.suggestedFilename(), 'carnetcal-historique.csv');
+    await page.getByRole('status').filter({ hasText: /prises exportées/ }).waitFor({ state: 'visible' });
+
     await nav.getByRole('button', { name: 'Journal' }).click();
     await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
 

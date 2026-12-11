@@ -599,6 +599,39 @@ export function useNutritionStore() {
     }
   }, [user, reportFirestoreError]);
 
+  // Export every cloud page, not only the first 300 entries currently shown in the journal.
+  const exportAllEntries = useCallback(async (): Promise<IntakeEntry[]> => {
+    if (!user) return entries;
+
+    const entriesPath = `users/${user.uid}/entries`;
+    const exported: IntakeEntry[] = [];
+    let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+
+    try {
+      while (true) {
+        const page = await getDocs(
+          query(
+            collection(db, entriesPath),
+            where('userId', '==', user.uid),
+            orderBy('dateKey', 'desc'),
+            orderBy('timeStr', 'desc'),
+            ...(cursor ? [startAfter(cursor)] : []),
+            limit(PAGE_SIZE)
+          )
+        );
+
+        exported.push(...page.docs.map(toIntakeEntry));
+        const lastDocument = page.docs.at(-1) ?? null;
+        if (page.docs.length < PAGE_SIZE || !lastDocument) break;
+        cursor = lastDocument;
+      }
+
+      return exported;
+    } catch (error) {
+      throw new Error(reportFirestoreError(error, OperationType.LIST, entriesPath));
+    }
+  }, [user, entries, reportFirestoreError]);
+
   const resetLocalDemoData = useCallback(() => {
     if (user) return;
     const fresh = createDeterministicSeedEntries(formatLocalDateKey(new Date()));
@@ -661,6 +694,7 @@ export function useNutritionStore() {
     deleteCustomItem,
     updateSettings,
     importLocalEntriesToCloud,
+    exportAllEntries,
     resetLocalDemoData,
     handleSignIn,
     handleSignOut,

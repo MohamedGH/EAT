@@ -77,6 +77,18 @@ test('buildPeriodStats returns requested number of chronological days', () => {
   assert.ok(stats[6].totalCalories > 0);
 });
 
+test('exportEntriesToCsv neutralizes spreadsheet formulas and quotes separators', () => {
+  const source = createDeterministicSeedEntries('2026-12-10')[0];
+  const csv = exportEntriesToCsv([{
+    ...source,
+    name: '=1+1',
+    unitLabel: 'verre, grand',
+  }]);
+
+  assert.ok(csv.includes(",'=1+1',"), 'Formula-like names must be neutralized before spreadsheet import.');
+  assert.ok(csv.includes('"verre, grand"'), 'Values containing the CSV separator must be quoted.');
+});
+
 test('validateEntryInput enforces blueprint bounds and formats', () => {
   assert.equal(
     validateEntryInput({

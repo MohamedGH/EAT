@@ -50,6 +50,7 @@ export default function App() {
     deleteCustomItem,
     updateSettings,
     importLocalEntriesToCloud,
+    exportAllEntries,
     resetLocalDemoData,
     handleSignIn,
     handleSignOut,
@@ -294,6 +295,7 @@ export default function App() {
               onSignIn={handleSignIn}
               onSignOut={handleSignOut}
               onImportLocalToCloud={importLocalEntriesToCloud}
+              onExportEntries={exportAllEntries}
               onResetDemo={resetLocalDemoData}
             />
           </Suspense>
