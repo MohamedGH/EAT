@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarCheck, Droplets, Flame, Target, TrendingUp } from 'lucide-react';
-import type { IntakeEntry, UserSettings, UXDisplaySettings, UXTrendCard, UXTrendChart } from '../types/nutrition';
+import type { IntakeEntry, UserSettings, UXDisplaySettings } from '../types/nutrition';
 import { buildPeriodStats } from '../utils/nutrition';
 
 interface TrendsViewProps {
@@ -46,7 +46,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
     ? lastActiveDay.totalCalories - firstActiveDay.totalCalories
     : 0;
 
-  const trendChartCards: Record<UXTrendChart, JSX.Element> = {
+  const trendChartCards = {
     calories: (
       <section className="surface-card overflow-hidden" data-trend-card="calories">
         <div className="flex flex-col gap-2 border-b border-[#edf0e8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -127,7 +127,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
     ),
   };
 
-  const trendCards: Record<UXTrendCard, JSX.Element> = {
+  const trendCards = {
     frequentItems: (
         <section className="surface-card overflow-hidden" data-trend-card="frequent-items">
           <div className="border-b border-[#edf0e8] px-4 py-4 sm:px-5">
@@ -195,7 +195,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
       {Object.values(uxDisplaySettings.trendIndicators).some(Boolean) && (
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {uxDisplaySettings.trendIndicators.avgCalories && (
-        <article style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgCalories') }} className="surface-card p-4 sm:p-5">
+        <article data-custom-order="indicator-avgCalories" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgCalories') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Moyenne calorique</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-4 w-4" /></span>
@@ -208,7 +208,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
         )}
 
         {uxDisplaySettings.trendIndicators.avgHydration && (
-        <article style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgHydration') }} className="surface-card p-4 sm:p-5">
+        <article data-custom-order="indicator-avgHydration" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgHydration') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Hydratation moyenne</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Droplets className="h-4 w-4" /></span>
@@ -221,7 +221,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
         )}
 
         {uxDisplaySettings.trendIndicators.trackedDays && (
-        <article style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('trackedDays') }} className="surface-card p-4 sm:p-5">
+        <article data-custom-order="indicator-trackedDays" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('trackedDays') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Jours renseignés</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf4e8] text-[#286444]"><CalendarCheck className="h-4 w-4" /></span>
@@ -234,7 +234,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
         )}
 
         {uxDisplaySettings.trendIndicators.recordedEntries && (
-        <article style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('recordedEntries') }} className="surface-card p-4 sm:p-5">
+        <article data-custom-order="indicator-recordedEntries" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('recordedEntries') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Prises enregistrées</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><Activity className="h-4 w-4" /></span>
@@ -262,6 +262,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
             .map((key, index) => (
               <div
                 key={key}
+                data-custom-order={`trend-chart-${key}`}
                 style={{ order: index }}
                 className={`min-w-0 ${uxDisplaySettings.trendCharts.calories && uxDisplaySettings.trendCharts.hydration
                   ? key === 'calories' ? 'xl:col-span-7' : 'xl:col-span-5'
@@ -275,6 +276,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
             .map((key, index) => (
               <div
                 key={key}
+                data-custom-order={`trend-card-${key}`}
                 style={{ order: uxDisplaySettings.trendChartOrder.length + index }}
                 className={`min-w-0 ${uxDisplaySettings.trendCards.frequentItems && uxDisplaySettings.trendCards.goalSummary
                   ? key === 'frequentItems' ? 'xl:col-span-7' : 'xl:col-span-5'
