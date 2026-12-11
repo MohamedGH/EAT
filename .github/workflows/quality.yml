@@ -45,8 +45,14 @@ jobs:
       - name: Production build
         run: bun run build
 
-      - name: Install Firestore emulator test tooling
-        run: npm install --legacy-peer-deps --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools
+      - name: Install Firestore and browser test tooling
+        run: npm install --legacy-peer-deps --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools playwright
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
 
       - name: Firestore security regression tests
         run: bun run test:rules
+
+      - name: Browser smoke and accessibility tests
+        run: bun run test:e2e
