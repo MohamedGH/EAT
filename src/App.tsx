@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator, UXProfile } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXProfile } from './types/nutrition';
 import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -296,9 +296,9 @@ export default function App() {
                 )}
               </div>
 
-              <aside className="space-y-4 lg:col-span-4">
+              <aside className="flex flex-col gap-4 lg:col-span-4">
                 {activeUxDisplaySettings.journalCards.guidance && (
-                <section data-ux-display="guided" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('guidance') }} className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
+                <section data-custom-order="journal-guidance" data-ux-display="guided" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('guidance') }} className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
                   <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full border border-[#cbdcc3]/60" />
                   <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-[#cbdcc3]/50" />
                   <div className="relative">
@@ -322,7 +322,7 @@ export default function App() {
                 )}
 
                 {activeUxDisplaySettings.journalCards.quickAdd && (
-                <section style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('quickAdd') }} className="surface-card p-5 sm:p-5">
+                <section data-custom-order="journal-quickAdd" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('quickAdd') }} className="surface-card p-5 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h2 className="font-display text-sm font-bold text-slate-900">Ajout rapide</h2>
@@ -352,7 +352,7 @@ export default function App() {
                 )}
 
                 {activeUxDisplaySettings.journalCards.dayOverview && (
-                <section style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('dayOverview') }} className="surface-card p-5">
+                <section data-custom-order="journal-dayOverview" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('dayOverview') }} className="surface-card p-5">
                   <h2 className="font-display text-sm font-bold text-slate-900">Votre journée</h2>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-emerald-50/80 p-3">
