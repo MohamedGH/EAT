@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
@@ -31,6 +31,7 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<IntakeEntry | null>(null);
   const [prefillItem, setPrefillItem] = useState<CatalogItem | null>(null);
+  const modalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const {
     user,
@@ -66,19 +67,28 @@ export default function App() {
       .filter((item): item is CatalogItem => Boolean(item));
   }, [fullCatalog]);
 
-  const handleOpenQuickAdd = () => {
+  const handleOpenQuickAdd = (trigger?: HTMLElement) => {
+    modalReturnFocusRef.current = trigger ?? (
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    );
     setEditingEntry(null);
     setPrefillItem(null);
     setModalOpen(true);
   };
 
   const handleEditEntry = (entry: IntakeEntry) => {
+    modalReturnFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     setPrefillItem(null);
     setEditingEntry(entry);
     setModalOpen(true);
   };
 
-  const handleQuickAddFromCatalog = (item: CatalogItem) => {
+  const handleQuickAddFromCatalog = (item: CatalogItem, trigger?: HTMLElement) => {
+    modalReturnFocusRef.current = trigger ?? (
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    );
     setEditingEntry(null);
     setPrefillItem(item);
     setActiveTab('journal');
@@ -306,6 +316,7 @@ export default function App() {
             defaultDateKey={selectedDate}
             editingEntry={editingEntry}
             prefillItem={prefillItem}
+            returnFocusTarget={modalReturnFocusRef.current}
             onSubmit={handleSubmitEntry}
           />
         </Suspense>
