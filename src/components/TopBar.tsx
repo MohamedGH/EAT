@@ -5,7 +5,7 @@ export type AppTab = 'journal' | 'catalog' | 'trends' | 'goals';
 interface TopBarProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
-  onOpenQuickAdd: () => void;
+  onOpenQuickAdd: (trigger?: HTMLElement) => void;
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof CalendarDays }[] = [
