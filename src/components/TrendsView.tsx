@@ -167,7 +167,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
       {(uxDisplaySettings.trendCharts.hydration || uxDisplaySettings.trendCards.frequentItems) && (
       <div className="grid gap-5 xl:grid-cols-12">
         {uxDisplaySettings.trendCharts.hydration && (
-        <section className="surface-card overflow-hidden xl:col-span-7">
+        <section className={`surface-card overflow-hidden ${uxDisplaySettings.trendCards.frequentItems ? 'xl:col-span-7' : 'xl:col-span-12'}`}>
           <div className="border-b border-[#edf0e8] px-4 py-4 sm:px-5">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Droplets className="h-4 w-4" /></span>
@@ -207,7 +207,7 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
         )}
 
         {uxDisplaySettings.trendCards.frequentItems && (
-        <section className="surface-card overflow-hidden xl:col-span-5">
+        <section className={`surface-card overflow-hidden ${uxDisplaySettings.trendCharts.hydration ? 'xl:col-span-5' : 'xl:col-span-12'}`}>
           <div className="border-b border-[#edf0e8] px-4 py-4 sm:px-5">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><TrendingUp className="h-4 w-4" /></span>
