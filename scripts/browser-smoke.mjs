@@ -199,6 +199,19 @@ async function testDesktop(browser) {
     const selectedName = await quickAddDialog.locator('#entry-name-modal').inputValue();
     assert.ok(selectedName.length > 0, 'Choosing a catalogue item should prefill the entry name.');
 
+    const formValidity = await quickAddDialog.locator('form').evaluate((form) => ({
+      valid: form.checkValidity(),
+      invalidFields: Array.from(form.querySelectorAll('input, select, textarea'))
+        .filter((field) => !field.validity.valid)
+        .map((field) => ({
+          id: field.id,
+          value: field.value,
+          validationMessage: field.validationMessage,
+        })),
+    }));
+    assert.equal(formValidity.valid, true,
+      `A prefilled catalogue entry should pass native browser validation: ${JSON.stringify(formValidity)}`);
+
     const saveButton = quickAddDialog.getByRole('button', { name: 'Ajouter à mon journal' });
     await saveButton.waitFor({ state: 'visible' });
     await saveButton.click();
