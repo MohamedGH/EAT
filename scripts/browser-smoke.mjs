@@ -109,7 +109,7 @@ async function testDesktop(browser) {
     await dateButtons.nth(5).click();
     await page.getByText('Repère calorique · Hier').waitFor({ state: 'visible' });
     await page.getByText('Hier', { exact: true }).waitFor({ state: 'visible' });
-    await dateButtons.nth(6).click();
+    await page.getByRole('button', { name: 'Afficher les dates suivantes' }).click();
 
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     await nav.getByRole('button', { name: 'Catalogue' }).click();
