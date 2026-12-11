@@ -97,6 +97,8 @@ export default function App() {
       // The selected layout still applies until the app is closed.
     }
   };
+
+  const activeUxDisplaySettings = uxProfile === 'custom' ? uxDisplaySettings : DEFAULT_UX_DISPLAY_SETTINGS;
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<IntakeEntry | null>(null);
   const [prefillItem, setPrefillItem] = useState<CatalogItem | null>(null);
@@ -241,7 +243,7 @@ export default function App() {
               onOpenTrends={() => setActiveTab('trends')}
             />
             <DateStrip selectedDate={selectedDate} todayKey={todayKey} onSelectDate={setSelectedDate} />
-            {uxDisplaySettings.journalCards.dailySummary && (
+            {activeUxDisplaySettings.journalCards.dailySummary && (
               <DailySummaryBar summary={daySummary} settings={settings} todayKey={todayKey} />
             )}
 
@@ -281,7 +283,7 @@ export default function App() {
               </div>
 
               <aside className="space-y-4 lg:col-span-4">
-                {uxDisplaySettings.journalCards.guidance && (
+                {activeUxDisplaySettings.journalCards.guidance && (
                 <section data-ux-display="guided" className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
                   <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full border border-[#cbdcc3]/60" />
                   <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-[#cbdcc3]/50" />
@@ -305,7 +307,7 @@ export default function App() {
                 </section>
                 )}
 
-                {uxDisplaySettings.journalCards.quickAdd && (
+                {activeUxDisplaySettings.journalCards.quickAdd && (
                 <section className="surface-card p-5 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
@@ -335,7 +337,7 @@ export default function App() {
                 </section>
                 )}
 
-                {uxDisplaySettings.journalCards.dayOverview && (
+                {activeUxDisplaySettings.journalCards.dayOverview && (
                 <section className="surface-card p-5">
                   <h2 className="font-display text-sm font-bold text-slate-900">Votre journée</h2>
                   <div className="mt-4 grid grid-cols-2 gap-3">
@@ -374,7 +376,7 @@ export default function App() {
               entries={entries}
               todayKey={todayKey}
               settings={settings}
-              uxDisplaySettings={uxDisplaySettings}
+              uxDisplaySettings={activeUxDisplaySettings}
               onSelectDateFromChart={(dateKey) => {
                 setSelectedDate(dateKey);
                 setActiveTab('journal');
