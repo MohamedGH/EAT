@@ -26,6 +26,14 @@ bun run test
 bun run build
 ```
 
+Les tests de navigateur automatisent les parcours principaux sur Chromium, à deux formats d'écran (ordinateur et mobile), et vérifient les noms accessibles des contrôles, le focus de la fenêtre modale, les navigations principales ainsi que les débordements horizontaux :
+
+```bash
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+bun run test:e2e
+```
+
 Les tests de sécurité utilisent l'émulateur Firestore et le package `@firebase/rules-unit-testing` :
 
 ```bash
