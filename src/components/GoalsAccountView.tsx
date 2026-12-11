@@ -63,6 +63,7 @@ function UXOptionGroup<Key extends string>({
               const source = event.dataTransfer.getData('text/plain') as Key;
               if (source && source !== option.key) onReorder(source, option.key);
             }}
+            data-order-option={option.key}
             className="flex min-w-0 items-center gap-2 rounded-xl border border-[#edf0e8] bg-[#fffefa] p-3 transition hover:border-[#cbdcc3] active:cursor-grabbing"
           >
             <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-[#a2aea3]" aria-hidden="true" />
