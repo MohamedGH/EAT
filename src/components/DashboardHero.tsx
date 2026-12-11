@@ -6,7 +6,7 @@ interface DashboardHeroProps {
   summary: DaySummary;
   settings: UserSettings;
   todayKey: string;
-  onOpenAdd: () => void;
+  onOpenAdd: (trigger?: HTMLElement) => void;
   onOpenTrends: () => void;
 }
 
@@ -37,7 +37,7 @@ export function DashboardHero({ summary, settings, todayKey, onOpenAdd, onOpenTr
             Retrouvez vos repas, vos boissons et vos repères dans un seul journal. Avancez à votre rythme, une prise après l’autre.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <button type="button" onClick={onOpenAdd} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#e6f4ce] px-5 text-sm font-bold text-[#173d2b] shadow-[0_8px_24px_rgba(4,26,16,.16)] transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <button type="button" onClick={(event) => onOpenAdd(event.currentTarget)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#e6f4ce] px-5 text-sm font-bold text-[#173d2b] shadow-[0_8px_24px_rgba(4,26,16,.16)] transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <Plus className="h-4 w-4" strokeWidth={2.6} /> Ajouter une prise
             </button>
             <button type="button" onClick={onOpenTrends} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/[.07] px-5 text-sm font-semibold text-white transition hover:bg-white/[.14] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
