@@ -293,9 +293,9 @@ async function testMobile(browser) {
     await dialog.waitFor({ state: 'visible' });
     await dialog.getByRole('button', { name: 'Fermer le formulaire' }).click();
     await dialog.waitFor({ state: 'hidden' });
-    assert.match(
-      await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''),
-      /Ajouter une prise/,
+    assert.equal(
+      await addTrigger.evaluate((element) => element === document.activeElement),
+      true,
       'Closing the mobile dialog should restore focus to the add button.',
     );
 
