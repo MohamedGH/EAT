@@ -232,7 +232,7 @@ export default function App() {
               </div>
 
               <aside className="space-y-4 lg:col-span-4">
-                <section className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
+                <section data-ux-display="guided" className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6>
                   <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full border border-[#cbdcc3]/60" />
                   <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-[#cbdcc3]/50" />
                   <div className="relative">
@@ -276,7 +276,7 @@ export default function App() {
                           {item.category === 'drink' ? <Droplets className="h-4 w-4" /> : <Flame className="h-4 w-4" />}
                         </span>
                         <span className="block truncate text-xs font-bold text-slate-800">{item.name}</span>
-                        <span className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
+                        <span data-ux-display="detailed" className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
                       </button>
                     ))}
                   </div>

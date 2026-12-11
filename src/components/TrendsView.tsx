@@ -103,7 +103,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><Activity className="h-4 w-4" /></span>
           </div>
           <p className="mt-3 font-mono-num text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">{stats.reduce((sum, day) => sum + day.entryCount, 0)}</p>
-          <p data-ux-display="detailed" className="mt-1 text-[10px] text-[#7b887d]">sur les {daysCount} derniers jours</p>
+          <p className="mt-1 text-[10px] text-[#7b887d]">sur les {daysCount} derniers jours</p>
           <div className="mt-3 flex items-center gap-1.5 text-[10px] font-semibold text-[#7b887d]">
             {caloriesTrend > 0 ? <ArrowUpRight className="h-3.5 w-3.5 text-orange-600" /> : caloriesTrend < 0 ? <ArrowDownRight className="h-3.5 w-3.5 text-[#3d714b]" /> : <Activity className="h-3.5 w-3.5 text-slate-400" />}
             {firstActiveDay && lastActiveDay && firstActiveDay.dateKey !== lastActiveDay.dateKey
