@@ -4,7 +4,30 @@ export type MealMoment = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 
 export type WeightMode = 'auto' | 'manual';
 
-export type UXProfile = 'essential' | 'guided' | 'detailed';
+export type UXProfile = 'essential' | 'guided' | 'detailed' | 'custom';
+
+export interface UXDisplaySettings {
+  journalCards: {
+    guidance: boolean;
+    dailySummary: boolean;
+    quickAdd: boolean;
+    dayOverview: boolean;
+  };
+  trendCards: {
+    frequentItems: boolean;
+    goalSummary: boolean;
+  };
+  trendCharts: {
+    calories: boolean;
+    hydration: boolean;
+  };
+  trendIndicators: {
+    avgCalories: boolean;
+    avgHydration: boolean;
+    trackedDays: boolean;
+    recordedEntries: boolean;
+  };
+}
 
 export interface CatalogItem {
   id: string;
