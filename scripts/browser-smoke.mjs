@@ -181,6 +181,40 @@ async function testDesktop(browser) {
       'The selected UX profile should persist after a reload.');
     await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await page.locator('#ux-profile-custom').check();
+    await page.locator('#ux-custom-journal-quickAdd').uncheck();
+    await page.locator('#ux-custom-charts-calories').uncheck();
+    await page.locator('#ux-custom-indicators-avgCalories').uncheck();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible', timeout: 20000 });
+    assert.equal(await page.locator('#root > div[data-ux-profile]').getAttribute('data-ux-profile'), 'custom',
+      'The custom profile should persist after a reload.');
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Objectifs' }).click();
+    await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#ux-custom-journal-quickAdd').isChecked(), false,
+      'The selected journal cards should persist independently.');
+    assert.equal(await page.locator('#ux-custom-charts-calories').isChecked(), false,
+      'The selected charts should persist independently.');
+    assert.equal(await page.locator('#ux-custom-indicators-avgCalories').isChecked(), false,
+      'The selected indicators should persist independently.');
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Journal' }).click();
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('heading', { name: 'Ajout rapide' }).count(), 0,
+      'The hidden quick-add card should not be rendered in the journal.');
+    await page.getByRole('heading', { name: 'Votre journée' }).waitFor({ state: 'visible' });
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Tendances' }).click();
+    await page.getByRole('heading', { name: 'Votre évolution' }).waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('heading', { name: 'Apports caloriques par jour' }).count(), 0,
+      'The calorie chart should be hidden without hiding the hydration chart.');
+    await page.getByRole('heading', { name: 'Hydratation quotidienne' }).waitFor({ state: 'visible' });
+    assert.equal(await page.getByText('Moyenne calorique', { exact: true }).count(), 0,
+      'The calorie indicator should be hidden independently.');
+    await page.getByText('Hydratation moyenne', { exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Objectifs' }).click();
+    await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await page.locator('#ux-custom-journal-quickAdd').check();
+    await page.locator('#ux-custom-charts-calories').check();
+    await page.locator('#ux-custom-indicators-avgCalories').check();
     await page.locator('#ux-profile-guided').check();
 
     const calorieGoalInput = page.locator('#goal-calories');
@@ -337,6 +371,10 @@ async function testMobile(browser) {
     await mobileNav.getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Objectifs mobile');
+    await page.locator('#ux-profile-custom').check();
+    await assertNoHorizontalOverflow(page, 'Profil personnalisé mobile');
+    await assertAccessibleControls(page, 'Profil personnalisé mobile');
+    await page.locator('#ux-profile-guided').check();
 
     const addTrigger = mobileNav.getByRole('button', { name: 'Ajouter une prise' });
     await addTrigger.click();
