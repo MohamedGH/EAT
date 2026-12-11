@@ -1,14 +1,17 @@
 import { ArrowUpRight, Droplets, Flame, Plus, TrendingUp } from 'lucide-react';
 import type { DaySummary, UserSettings } from '../types/nutrition';
+import { formatFullFrenchDate } from '../utils/nutrition';
 
 interface DashboardHeroProps {
   summary: DaySummary;
   settings: UserSettings;
+  todayKey: string;
   onOpenAdd: () => void;
   onOpenTrends: () => void;
 }
 
-export function DashboardHero({ summary, settings, onOpenAdd, onOpenTrends }: DashboardHeroProps) {
+export function DashboardHero({ summary, settings, todayKey, onOpenAdd, onOpenTrends }: DashboardHeroProps) {
+  const selectedDateLabel = formatFullFrenchDate(summary.dateKey, todayKey);
   const progress = Math.max(0, Math.min(100, summary.calorieProgressPct));
   const radius = 43;
   const circumference = 2 * Math.PI * radius;
@@ -47,7 +50,7 @@ export function DashboardHero({ summary, settings, onOpenAdd, onOpenTrends }: Da
           <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[.15em] text-emerald-100/70">Votre progression</p>
-              <p className="mt-1 text-sm font-semibold text-white">Repère calorique du jour</p>
+              <p className="mt-1 text-sm font-semibold text-white">Repère calorique · {selectedDateLabel}</p>
             </div>
             <span className="rounded-full border border-white/15 bg-white/[.08] px-2.5 py-1 text-[10px] font-semibold text-emerald-50">En direct</span>
           </div>
