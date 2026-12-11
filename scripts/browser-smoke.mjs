@@ -212,6 +212,18 @@ async function testDesktop(browser) {
     await page.getByText('Hydratation moyenne', { exact: true }).waitFor({ state: 'visible' });
     await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await page.locator('#ux-profile-guided').check();
+    await nav.getByRole('button', { name: 'Journal' }).click();
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
+    await page.getByRole('heading', { name: 'Ajout rapide' }).waitFor({ state: 'visible' });
+    await nav.getByRole('button', { name: 'Tendances' }).click();
+    await page.getByRole('heading', { name: 'Apports caloriques par jour' }).waitFor({ state: 'visible' });
+    await page.getByText('Moyenne calorique', { exact: true }).waitFor({ state: 'visible' });
+    await nav.getByRole('button', { name: 'Objectifs' }).click();
+    await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await page.locator('#ux-profile-custom').check();
+    assert.equal(await page.locator('#ux-custom-journal-quickAdd').isChecked(), false,
+      'Custom selections should remain saved when another profile is active.');
     await page.locator('#ux-custom-journal-quickAdd').check();
     await page.locator('#ux-custom-charts-calories').check();
     await page.locator('#ux-custom-indicators-avgCalories').check();
