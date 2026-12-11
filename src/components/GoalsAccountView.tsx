@@ -42,7 +42,7 @@ function UXOptionGroup<Key extends string>({
   const orderedOptions = [...options].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 
   return (
-    <fieldset className="min-w-0 rounded-2xl border border-[#e5ebdf] bg-white p-3.5">
+    <fieldset data-order-group={idPrefix} className="min-w-0 rounded-2xl border border-[#e5ebdf] bg-white p-3.5">
       <legend className="px-1 text-xs font-bold text-[#264b32]">{title}</legend>
       <p className="mt-1 px-1 text-[10px] leading-4 text-[#89958b]">Glissez une carte ou utilisez les flèches pour modifier l’ordre.</p>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
