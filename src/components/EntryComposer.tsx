@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Apple, Calculator, Check, ChevronDown, Clock, Coffee, Minus, Plus, Scale, Search, Sparkles, Utensils, X } from 'lucide-react';
 import type {
   CatalogItem,
@@ -56,6 +56,13 @@ export function EntryComposer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (editingEntry) {
@@ -90,17 +97,67 @@ export function EntryComposer({
 
   useEffect(() => {
     if (mode !== 'modal' || !isOpen) return;
+
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    const focusableSelector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled]):not([type="hidden"])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+    const focusFrame = window.requestAnimationFrame(() => {
+      const initialFocus = dialogRef.current?.querySelector<HTMLElement>(
+        '[autofocus], input:not([type="hidden"]), button:not([disabled])'
+      );
+      initialFocus?.focus({ preventScroll: true });
+    });
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose?.();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current?.();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
+
+    document.addEventListener('keydown', onKeyDown);
     return () => {
+      window.cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown);
+      if (previousFocusRef.current?.isConnected) {
+        previousFocusRef.current.focus({ preventScroll: true });
+      }
     };
-  }, [mode, isOpen, onClose]);
+  }, [mode, isOpen]);
 
   const filteredSuggestions = useMemo(() => {
     const queryText = name.trim().toLocaleLowerCase('fr');
@@ -124,7 +181,14 @@ export function EntryComposer({
     kcalPer100: safeKcalPer100,
   });
   const weightUnit = formatWeightUnit(category);
-  const canSubmit = name.trim().length > 0 && parsedQty > 0 && totalWeight > 0 && safeKcalPer100 >= 0;
+  const canSubmit = name.trim().length > 0
+    && name.trim().length <= 120
+    && Number.isFinite(parsedQty) && parsedQty > 0 && parsedQty <= 1000
+    && Number.isFinite(parsedUnitWeight) && parsedUnitWeight >= 1 && parsedUnitWeight <= 5000
+    && unitLabel.trim().length <= 32
+    && Number.isFinite(totalWeight) && totalWeight >= 1 && totalWeight <= 50000
+    && Number.isFinite(parsedKcalPer100) && safeKcalPer100 >= 0 && safeKcalPer100 <= 950
+    && Number.isFinite(totalCalories) && totalCalories >= 0 && totalCalories <= 50000;
 
   function applyCatalogItem(item: CatalogItem, qty = parsedQty || 1) {
     setCategory(item.category);
@@ -206,7 +270,7 @@ export function EntryComposer({
           <h2 id={`entry-composer-title-${mode}`} className="mt-1 font-display text-xl font-bold tracking-tight text-[#1d3325]">
             {editingEntry ? 'Modifier cette prise' : 'Qu’avez-vous consommé ?'}
           </h2>
-          <p className="mt-1 text-xs leading-5 text-[#7b887d]">Choisissez un aliment, ajustez la quantité et laissez CarnetCal faire le calcul.</p>
+          <p id={`entry-composer-description-${mode}`} className="mt-1 text-xs leading-5 text-[#7b887d]">Choisissez un aliment, ajustez la quantité et laissez CarnetCal faire le calcul.</p>
         </div>
         {mode === 'modal' && onClose && (
           <button type="button" onClick={onClose} aria-label="Fermer le formulaire" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e4eadf] bg-white text-[#7b887d] transition hover:bg-[#f7f8f3] hover:text-[#1d3325]">
@@ -232,6 +296,10 @@ export function EntryComposer({
             id={`entry-name-${mode}`}
             type="text"
             autoFocus={mode === 'modal'}
+            maxLength={120}
+            aria-autocomplete="list"
+            aria-expanded={showSuggestions && filteredSuggestions.length > 0}
+            aria-controls={`entry-suggestions-${mode}`}
             value={name}
             onFocus={() => setShowSuggestions(true)}
             onChange={(event) => { setName(event.target.value); setShowSuggestions(true); }}
@@ -242,7 +310,7 @@ export function EntryComposer({
           />
         </div>
         {showSuggestions && (
-          <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-[#e4eadf] bg-white shadow-[0_16px_38px_rgba(15,35,23,.14)]">
+          <div id={`entry-suggestions-${mode}`} className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-[#e4eadf] bg-white shadow-[0_16px_38px_rgba(15,35,23,.14)]">
             <div className="flex items-center justify-between bg-[#f7f8f3]/80 px-3.5 py-2">
               <span className="text-[10px] font-bold uppercase tracking-wide text-[#7b887d]">{name.trim() ? 'Suggestions correspondantes' : 'Choix fréquents'}</span>
               <button type="button" onClick={() => setShowSuggestions(false)} className="text-[10px] font-bold text-[#286444] hover:text-[#173d2b]">Fermer</button>
@@ -382,10 +450,11 @@ export function EntryComposer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="entry-composer-title-modal"
+      aria-describedby="entry-composer-description-modal"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-5"
     >
-      <div className="max-h-[94dvh] w-full overflow-y-auto overscroll-contain rounded-t-[28px] border border-white/70 bg-[#fbfdfb] p-4 shadow-[0_24px_70px_rgba(5,25,14,.28)] sm:max-w-xl sm:rounded-[28px] sm:p-6">
+      <div ref={dialogRef} className="max-h-[94dvh] w-full overflow-y-auto overscroll-contain rounded-t-[28px] border border-white/70 bg-[#fbfdfb] p-4 shadow-[0_24px_70px_rgba(5,25,14,.28)] sm:max-w-xl sm:rounded-[28px] sm:p-6">
         <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-slate-200 sm:hidden" />
         {formContent}
       </div>
