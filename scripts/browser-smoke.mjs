@@ -262,9 +262,10 @@ async function testDesktop(browser) {
       'The custom indicator order should be applied to the trends view.');
     await nav.getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await page.locator('#ux-profile-guided').check();
     await page.locator('#ux-profile-custom').check();
     assert.equal(await page.locator('#ux-custom-journal-dailySummary').isChecked(), false,
-      'Custom selections should remain saved when another profile is active.');
+      'Custom selections should remain saved after switching to another profile and back.');
     await page.locator('#ux-profile-guided').check();
 
     const calorieGoalInput = page.locator('#goal-calories');
