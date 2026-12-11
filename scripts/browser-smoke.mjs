@@ -136,6 +136,11 @@ async function testDesktop(browser) {
     await dialog.waitFor({ state: 'visible' });
     assert.equal(await dialog.getAttribute('aria-modal'), 'true');
     assert.equal(await dialog.getAttribute('aria-labelledby'), 'entry-composer-title-modal');
+    await page.waitForFunction(
+      () => document.activeElement?.id === 'entry-name-modal',
+      null,
+      { timeout: 5000 },
+    );
     assert.equal(await page.locator('#entry-name-modal').evaluate((input) => document.activeElement === input), true,
       'The first field should receive focus when the dialog opens.');
 
