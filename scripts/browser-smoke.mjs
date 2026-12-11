@@ -139,16 +139,32 @@ async function testDesktop(browser) {
     await page.getByRole('heading', { name: 'Votre bibliothèque alimentaire' }).waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Catalogue desktop');
     await assertAccessibleControls(page, 'Catalogue desktop');
+    const catalogSearch = page.getByRole('searchbox', { name: 'Rechercher dans le catalogue' });
+    await catalogSearch.fill('__aucun_resultat_carnetcal__');
+    await page.getByRole('heading', { name: 'Aucun repère trouvé' }).waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Effacer les filtres' }).click();
+    await page.getByRole('button', { name: 'Ajouter au journal' }).first().waitFor({ state: 'visible' });
 
     await nav.getByRole('button', { name: 'Tendances' }).click();
     await page.getByRole('heading', { name: 'Votre évolution' }).waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Tendances desktop');
     await assertAccessibleControls(page, 'Tendances desktop');
+    await page.getByRole('button', { name: '14 jours' }).click();
+    await page.getByText('sur les 14 derniers jours').waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: '7 jours' }).click();
+    await page.getByText('sur les 7 derniers jours').waitFor({ state: 'visible' });
 
     await nav.getByRole('button', { name: 'Objectifs' }).click();
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Objectifs desktop');
     await assertAccessibleControls(page, 'Objectifs desktop');
+    const calorieGoalInput = page.locator('#goal-calories');
+    const originalCalorieGoal = await calorieGoalInput.inputValue();
+    await page.getByRole('button', { name: 'Objectifs à jour' }).waitFor({ state: 'disabled' });
+    await calorieGoalInput.fill(String(Number(originalCalorieGoal) + 1));
+    await page.getByRole('button', { name: 'Enregistrer les modifications' }).waitFor({ state: 'enabled' });
+    await calorieGoalInput.fill(originalCalorieGoal);
+    await page.getByRole('button', { name: 'Objectifs à jour' }).waitFor({ state: 'disabled' });
 
     const [csvDownload] = await Promise.all([
       page.waitForEvent('download'),
