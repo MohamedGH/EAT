@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, UXProfile } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXProfile } from './types/nutrition';
 import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -16,15 +16,52 @@ const TrendsView = lazy(() => import('./components/TrendsView').then((module) =>
 const GoalsAccountView = lazy(() => import('./components/GoalsAccountView').then((module) => ({ default: module.GoalsAccountView })));
 
 const UX_PROFILE_STORAGE_KEY = 'carnetcal_ux_profile_v1';
+const UX_DISPLAY_SETTINGS_STORAGE_KEY = 'carnetcal_ux_display_settings_v1';
+
+const DEFAULT_UX_DISPLAY_SETTINGS: UXDisplaySettings = {
+  journalCards: { guidance: true, dailySummary: true, quickAdd: true, dayOverview: true },
+  trendCards: { frequentItems: true, goalSummary: true },
+  trendCharts: { calories: true, hydration: true },
+  trendIndicators: { avgCalories: true, avgHydration: true, trackedDays: true, recordedEntries: true },
+};
 
 function getInitialUxProfile(): UXProfile {
   try {
     const stored = localStorage.getItem(UX_PROFILE_STORAGE_KEY);
-    if (stored === 'essential' || stored === 'guided' || stored === 'detailed') return stored;
+    if (stored === 'essential' || stored === 'guided' || stored === 'detailed' || stored === 'custom') return stored;
   } catch {
     // The preference remains usable for this session when storage is unavailable.
   }
   return 'guided';
+}
+
+function readBooleanGroup<T extends Record<string, boolean>>(stored: unknown, defaults: T): T {
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return defaults;
+  const source = stored as Record<string, unknown>;
+  const result = { ...defaults };
+  for (const key of Object.keys(defaults) as Array<keyof T>) {
+    if (typeof source[String(key)] === 'boolean') result[key] = source[String(key)] as T[typeof key];
+  }
+  return result;
+}
+
+function getInitialUxDisplaySettings(): UXDisplaySettings {
+  try {
+    const stored = localStorage.getItem(UX_DISPLAY_SETTINGS_STORAGE_KEY);
+    if (!stored) return DEFAULT_UX_DISPLAY_SETTINGS;
+    const parsed: unknown = JSON.parse(stored);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return DEFAULT_UX_DISPLAY_SETTINGS;
+    const groups = parsed as Partial<UXDisplaySettings>;
+    return {
+      journalCards: readBooleanGroup(groups.journalCards, DEFAULT_UX_DISPLAY_SETTINGS.journalCards),
+      trendCards: readBooleanGroup(groups.trendCards, DEFAULT_UX_DISPLAY_SETTINGS.trendCards),
+      trendCharts: readBooleanGroup(groups.trendCharts, DEFAULT_UX_DISPLAY_SETTINGS.trendCharts),
+      trendIndicators: readBooleanGroup(groups.trendIndicators, DEFAULT_UX_DISPLAY_SETTINGS.trendIndicators),
+    };
+  } catch {
+    // Invalid or unavailable local storage falls back to the complete layout.
+    return DEFAULT_UX_DISPLAY_SETTINGS;
+  }
 }
 
 function ViewLoadingFallback() {
@@ -40,6 +77,7 @@ export default function App() {
   const todayKey = useMemo(() => formatLocalDateKey(new Date()), []);
   const [activeTab, setActiveTab] = useState<AppTab>('journal');
   const [uxProfile, setUxProfile] = useState<UXProfile>(getInitialUxProfile);
+  const [uxDisplaySettings, setUxDisplaySettings] = useState<UXDisplaySettings>(getInitialUxDisplaySettings);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
 
   const handleUxProfileChange = (profile: UXProfile) => {
@@ -48,6 +86,15 @@ export default function App() {
       localStorage.setItem(UX_PROFILE_STORAGE_KEY, profile);
     } catch {
       // The selected profile still applies until the app is closed.
+    }
+  };
+
+  const handleUxDisplaySettingsChange = (settings: UXDisplaySettings) => {
+    setUxDisplaySettings(settings);
+    try {
+      localStorage.setItem(UX_DISPLAY_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // The selected layout still applies until the app is closed.
     }
   };
   const [modalOpen, setModalOpen] = useState(false);
@@ -194,7 +241,9 @@ export default function App() {
               onOpenTrends={() => setActiveTab('trends')}
             />
             <DateStrip selectedDate={selectedDate} todayKey={todayKey} onSelectDate={setSelectedDate} />
-            <DailySummaryBar summary={daySummary} settings={settings} todayKey={todayKey} />
+            {uxDisplaySettings.journalCards.dailySummary && (
+              <DailySummaryBar summary={daySummary} settings={settings} todayKey={todayKey} />
+            )}
 
             <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
               <div className="min-w-0 space-y-4 lg:col-span-8">
@@ -232,6 +281,7 @@ export default function App() {
               </div>
 
               <aside className="space-y-4 lg:col-span-4">
+                {uxDisplaySettings.journalCards.guidance && (
                 <section data-ux-display="guided" className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
                   <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full border border-[#cbdcc3]/60" />
                   <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-[#cbdcc3]/50" />
@@ -253,7 +303,9 @@ export default function App() {
                     </div>
                   </div>
                 </section>
+                )}
 
+                {uxDisplaySettings.journalCards.quickAdd && (
                 <section className="surface-card p-5 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
@@ -281,7 +333,9 @@ export default function App() {
                     ))}
                   </div>
                 </section>
+                )}
 
+                {uxDisplaySettings.journalCards.dayOverview && (
                 <section className="surface-card p-5">
                   <h2 className="font-display text-sm font-bold text-slate-900">Votre journée</h2>
                   <div className="mt-4 grid grid-cols-2 gap-3">
@@ -297,6 +351,7 @@ export default function App() {
                     </div>
                   </div>
                 </section>
+                )}
               </aside>
             </div>
           </div>
@@ -319,6 +374,7 @@ export default function App() {
               entries={entries}
               todayKey={todayKey}
               settings={settings}
+              uxDisplaySettings={uxDisplaySettings}
               onSelectDateFromChart={(dateKey) => {
                 setSelectedDate(dateKey);
                 setActiveTab('journal');
@@ -341,6 +397,8 @@ export default function App() {
               onResetDemo={resetLocalDemoData}
               uxProfile={uxProfile}
               onChangeUxProfile={handleUxProfileChange}
+              uxDisplaySettings={uxDisplaySettings}
+              onChangeUxDisplaySettings={handleUxDisplaySettingsChange}
             />
           </Suspense>
         )}
