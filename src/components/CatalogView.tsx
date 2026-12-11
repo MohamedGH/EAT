@@ -82,8 +82,8 @@ export function CatalogView({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex items-start gap-3">
+      <header className="page-header">
+        <div className="page-header-copy flex items-start gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-[#e4efdc] text-[#194c31]">
             <BookOpen className="h-5 w-5" />
           </span>
@@ -134,7 +134,7 @@ export function CatalogView({
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] font-medium text-slate-400">{filteredItems.length} résultat{filteredItems.length > 1 ? 's' : ''}</span>
+                  <span role="status" aria-live="polite" className="text-[10px] font-semibold text-slate-500">{filteredItems.length} résultat{filteredItems.length > 1 ? 's' : ''}</span>
                 </div>
               </div>
             </div>
@@ -144,7 +144,7 @@ export function CatalogView({
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f0f3ec] text-[#7b887d]"><Search className="h-5 w-5" /></span>
                 <h3 className="mt-3 text-sm font-bold text-[#263b2d]">Aucun repère trouvé</h3>
                 <p className="mt-1 text-xs text-[#7b887d]">Essayez un autre terme ou retirez le filtre.</p>
-                <button type="button" onClick={() => { setSearch(''); setFilter('all'); }} className="mt-4 text-xs font-bold text-[#286444] hover:text-[#173d2b]">Effacer les filtres</button>
+                <button type="button" onClick={() => { setSearch(''); setFilter('all'); }} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl border border-[#dce8d4] bg-white px-4 text-xs font-bold text-[#286444] transition hover:bg-[#edf4e8] hover:text-[#173d2b]">Effacer les filtres</button>
               </div>
             ) : (
               <div className="grid gap-3 p-3 sm:grid-cols-2 sm:p-4 lg:gap-4">
@@ -189,7 +189,7 @@ export function CatalogView({
                           <button type="button" onClick={() => void handleDelete(item.id)} className="min-h-8 rounded-lg bg-rose-600 px-2.5 text-[10px] font-bold text-white hover:bg-rose-700">Confirmer</button>
                         </div>
                       ) : (
-                        <button type="button" onClick={(event) => onQuickAddFromCatalog(item, event.currentTarget)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-[#16482f]">
+                        <button type="button" onClick={(event) => onQuickAddFromCatalog(item, event.currentTarget)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#16482f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
                           <Plus className="h-3.5 w-3.5" /> Ajouter au journal
                         </button>
                       )}
