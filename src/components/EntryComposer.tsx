@@ -353,7 +353,7 @@ export function EntryComposer({
           </div>
           <div className="flex h-12 items-center overflow-hidden rounded-xl border border-[#e4eadf] bg-white shadow-sm">
             <button type="button" onClick={() => stepQuantity(-0.5)} aria-label="Diminuer la quantité" className="flex h-12 w-11 items-center justify-center text-[#7b887d] transition hover:bg-[#f7f8f3] hover:text-[#1d3325]"><Minus className="h-4 w-4" /></button>
-            <input id={`entry-qty-${mode}`} type="number" step="0.5" min="0.01" max="1000" value={quantity} onChange={(event) => { setQuantity(event.target.value); if (weightMode === 'auto') setManualWeight(String(computeAutoWeight(Number(event.target.value.replace(',', '.')) || 0, parsedUnitWeight))); }} required className="h-12 w-[72px] border-x border-[#edf0e8] bg-transparent text-center font-mono-num text-lg font-bold text-[#1d3325] outline-none" />
+            <input id={`entry-qty-${mode}`} type="number" step="0.01" min="0.01" max="1000" value={quantity} onChange={(event) => { setQuantity(event.target.value); if (weightMode === 'auto') setManualWeight(String(computeAutoWeight(Number(event.target.value.replace(',', '.')) || 0, parsedUnitWeight))); }} required className="h-12 w-[72px] border-x border-[#edf0e8] bg-transparent text-center font-mono-num text-lg font-bold text-[#1d3325] outline-none" />
             <button type="button" onClick={() => stepQuantity(0.5)} aria-label="Augmenter la quantité" className="flex h-12 w-11 items-center justify-center text-[#7b887d] transition hover:bg-[#f7f8f3] hover:text-[#1d3325]"><Plus className="h-4 w-4" /></button>
           </div>
         </div>
