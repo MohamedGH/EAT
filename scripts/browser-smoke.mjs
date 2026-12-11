@@ -155,7 +155,16 @@ async function testDesktop(browser) {
         '[tabindex]:not([tabindex="-1"])',
       ].join(',');
       const focusable = Array.from(element.querySelectorAll(selector))
-        .filter((candidate) => candidate.getClientRects().length > 0);
+        .filter((candidate) => {
+          const insideClosedDetails = candidate.closest('details:not([open])')
+            && candidate.tagName !== 'SUMMARY';
+          const style = window.getComputedStyle(candidate);
+          return !insideClosedDetails
+            && style.display !== 'none'
+            && style.visibility !== 'hidden'
+            && !candidate.closest('[hidden], [aria-hidden="true"]')
+            && candidate.getClientRects().length > 0;
+        });
       const last = focusable[focusable.length - 1];
       last?.focus();
       return {
