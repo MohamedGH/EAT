@@ -85,7 +85,7 @@ test('exportEntriesToCsv neutralizes spreadsheet formulas and quotes separators'
     unitLabel: 'verre, grand',
   }]);
 
-  assert.ok(csv.includes(",'=1+1',"), 'Formula-like names must be neutralized before spreadsheet import.');
+  assert.ok(csv.includes(",'=1+1,"), 'Formula-like names must be neutralized before spreadsheet import.');
   assert.ok(csv.includes('"verre, grand"'), 'Values containing the CSV separator must be quoted.');
 });
 

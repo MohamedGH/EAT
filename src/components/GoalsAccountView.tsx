@@ -85,7 +85,8 @@ export function GoalsAccountView({
       link.remove();
 
       const source = user ? 'depuis votre compte cloud' : 'depuis cet appareil';
-      setStatusMsg(`${exportEntries.length} prise(s) exportée(s) ${source}.`);
+      const countLabel = exportEntries.length === 1 ? 'prise exportée' : 'prises exportées';
+      setStatusMsg(`${exportEntries.length} ${countLabel} ${source}.`);
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "Impossible de préparer l'export.");
     } finally {
