@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarCheck, Droplets, Flame, Target, TrendingUp } from 'lucide-react';
-import type { IntakeEntry, UserSettings } from '../types/nutrition';
+import type { IntakeEntry, UserSettings, UXDisplaySettings } from '../types/nutrition';
 import { buildPeriodStats } from '../utils/nutrition';
 
 interface TrendsViewProps {
   entries: IntakeEntry[];
   todayKey: string;
   settings: UserSettings;
+  uxDisplaySettings: UXDisplaySettings;
   onSelectDateFromChart: (dateKey: string) => void;
 }
 
-export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart }: TrendsViewProps) {
+export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onSelectDateFromChart }: TrendsViewProps) {
   const [daysCount, setDaysCount] = useState<7 | 14>(7);
   const stats = useMemo(() => buildPeriodStats(entries, todayKey, daysCount), [entries, todayKey, daysCount]);
   const activeDays = stats.filter((day) => day.entryCount > 0);
@@ -63,7 +64,9 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
         </div>
       </header>
 
+      {Object.values(uxDisplaySettings.trendIndicators).some(Boolean) && (
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {uxDisplaySettings.trendIndicators.avgCalories && (
         <article className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Moyenne calorique</span>
@@ -74,7 +77,9 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-orange-50"><div className="h-full rounded-full bg-orange-400" style={{ width: `${Math.min(100, settings.dailyCalorieGoal ? (avgCalories / settings.dailyCalorieGoal) * 100 : 0)}%` }} /></div>
           <p className="mt-1.5 text-[10px] font-semibold text-[#7b887d]">Objectif : {settings.dailyCalorieGoal.toLocaleString('fr-FR')} kcal</p>
         </article>
+        )}
 
+        {uxDisplaySettings.trendIndicators.avgHydration && (
         <article className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Hydratation moyenne</span>
@@ -85,7 +90,9 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sky-50"><div className="h-full rounded-full bg-sky-500" style={{ width: `${Math.min(100, settings.dailyHydrationGoalMl ? (avgHydration / settings.dailyHydrationGoalMl) * 100 : 0)}%` }} /></div>
           <p className="mt-1.5 text-[10px] font-semibold text-[#7b887d]">Objectif : {settings.dailyHydrationGoalMl.toLocaleString('fr-FR')} ml</p>
         </article>
+        )}
 
+        {uxDisplaySettings.trendIndicators.trackedDays && (
         <article className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Jours renseignés</span>
@@ -96,7 +103,9 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
           <p className="mt-3 text-[10px] font-semibold text-[#286444]">{Math.round((activeDays.length / daysCount) * 100)} % de la période suivie</p>
           <p className="mt-1.5 text-[10px] text-[#7b887d]">Objectif calorique atteint : <span className="font-bold text-[#286444]">{calorieGoalDays} / {activeDays.length}</span> jour(s) renseigné(s)</p>
         </article>
+        )}
 
+        {uxDisplaySettings.trendIndicators.recordedEntries && (
         <article className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Prises enregistrées</span>
@@ -111,8 +120,11 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
               : 'Ajoutez une autre journée pour comparer vos apports'}
           </div>
         </article>
+        )}
       </section>
+      )}
 
+      {uxDisplaySettings.trendCharts.calories && (
       <section className="surface-card overflow-hidden">
         <div className="flex flex-col gap-2 border-b border-[#edf0e8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
@@ -150,8 +162,11 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
           </div>
         )}
       </section>
+      )}
 
+      {(uxDisplaySettings.trendCharts.hydration || uxDisplaySettings.trendCards.frequentItems) && (
       <div className="grid gap-5 xl:grid-cols-12">
+        {uxDisplaySettings.trendCharts.hydration && (
         <section className="surface-card overflow-hidden xl:col-span-7">
           <div className="border-b border-[#edf0e8] px-4 py-4 sm:px-5">
             <div className="flex items-center gap-2.5">
@@ -189,7 +204,9 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
             </div>
           )}
         </section>
+        )}
 
+        {uxDisplaySettings.trendCards.frequentItems && (
         <section className="surface-card overflow-hidden xl:col-span-5">
           <div className="border-b border-[#edf0e8] px-4 py-4 sm:px-5">
             <div className="flex items-center gap-2.5">
@@ -217,8 +234,11 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
             </ol>
           )}
         </section>
+        )}
       </div>
+      )}
 
+      {uxDisplaySettings.trendCards.goalSummary && (
       <section className="rounded-[22px] border border-[#dce9d5] bg-[#edf4e8]/60 px-4 py-4 sm:px-5">
         <div className="flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#286444] shadow-sm"><Target className="h-4 w-4" /></span>
@@ -232,6 +252,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }
