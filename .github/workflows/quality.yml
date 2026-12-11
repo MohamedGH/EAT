@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Build, tests and Firestore rules
+    name: Build, unit, browser and Firestore tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
