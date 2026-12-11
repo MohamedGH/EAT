@@ -150,3 +150,15 @@
 .page-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding:1.15rem 1.25rem; border:1px solid rgba(222,230,217,.95); border-radius:1.65rem; background:linear-gradient(115deg,rgba(255,255,252,.96),rgba(242,247,237,.88)); box-shadow:0 8px 26px rgba(34,57,39,.045); }
 .page-header-copy { min-width:0; flex:1 1 18rem; }
 @media (max-width:639px) { .page-header { align-items:flex-start; padding:1rem; border-radius:1.4rem; } }
+
+/* User-selected presentation modes: keep core actions visible in every mode. */
+[data-ux-profile="essential"] [data-ux-display="guided"],
+[data-ux-profile="essential"] [data-ux-display="detailed"],
+[data-ux-profile="guided"] [data-ux-display="detailed"],
+[data-ux-profile="detailed"] [data-ux-display="guided"] {
+  display: none !important;
+}
+
+[data-ux-profile="essential"] .surface-card {
+  box-shadow: 0 6px 20px rgba(34, 57, 39, .04);
+}

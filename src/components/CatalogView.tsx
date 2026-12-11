@@ -90,7 +90,7 @@ export function CatalogView({
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#286444]">Vos repères nutritionnels</p>
             <h1 className="mt-1 font-display text-2xl font-bold tracking-[-.04em] text-[#1d3325] sm:text-3xl">Votre bibliothèque alimentaire</h1>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-[#7b887d]">Retrouvez vos aliments et boissons, puis ajoutez-les au journal sans ressaisir leurs valeurs.</p>
+            <p data-ux-display="guided" className="mt-1 max-w-2xl text-sm leading-6 text-[#7b887d]">Retrouvez vos aliments et boissons, puis ajoutez-les au journal sans ressaisir leurs valeurs.</p>
           </div>
         </div>
         <div className="flex gap-2 sm:pb-1">
@@ -172,7 +172,7 @@ export function CatalogView({
                           </button>
                         )}
                       </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#f7f8f3]/90 p-2.5">
+                      <div data-ux-display="detailed" className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#f7f8f3]/90 p-2.5">
                         <div>
                           <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Portion type</span>
                           <span className="mt-1 block text-[11px] font-bold text-[#536357]">{item.defaultWeightPerUnit} {unit} / {item.unitLabel}</span>

@@ -158,13 +158,41 @@ async function testDesktop(browser) {
     await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Objectifs desktop');
     await assertAccessibleControls(page, 'Objectifs desktop');
+
+    const appRoot = page.locator('#root > div[data-ux-profile]');
+    const guidedContent = page.locator('[data-ux-display="guided"]').first();
+    const detailedContent = page.locator('[data-ux-display="detailed"]').first();
+    assert.equal(await appRoot.getAttribute('data-ux-profile'), 'guided', 'Guided mode should be the default.');
+    await page.locator('#ux-profile-essential').check();
+    assert.equal(await appRoot.getAttribute('data-ux-profile'), 'essential');
+    assert.equal(await guidedContent.evaluate((element) => getComputedStyle(element).display), 'none');
+    assert.equal(await detailedContent.evaluate((element) => getComputedStyle(element).display), 'none');
+
+    await page.locator('#ux-profile-guided').check();
+    assert.equal(await guidedContent.evaluate((element) => getComputedStyle(element).display), 'block');
+    assert.equal(await detailedContent.evaluate((element) => getComputedStyle(element).display), 'none');
+
+    await page.locator('#ux-profile-detailed').check();
+    assert.equal(await guidedContent.evaluate((element) => getComputedStyle(element).display), 'none');
+    assert.equal(await detailedContent.evaluate((element) => getComputedStyle(element).display), 'block');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible', timeout: 20000 });
+    assert.equal(await page.locator('#root > div[data-ux-profile]').getAttribute('data-ux-profile'), 'detailed',
+      'The selected UX profile should persist after a reload.');
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Objectifs' }).click();
+    await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await page.locator('#ux-profile-guided').check();
+
     const calorieGoalInput = page.locator('#goal-calories');
     const originalCalorieGoal = await calorieGoalInput.inputValue();
-    await page.getByRole('button', { name: 'Objectifs à jour' }).waitFor({ state: 'disabled' });
+    const saveGoalsButton = page.getByRole('button', { name: 'Objectifs à jour' });
+    assert.equal(await saveGoalsButton.isDisabled(), true, 'The goals button should be disabled when values are unchanged.');
     await calorieGoalInput.fill(String(Number(originalCalorieGoal) + 1));
-    await page.getByRole('button', { name: 'Enregistrer les modifications' }).waitFor({ state: 'enabled' });
+    const changedGoalsButton = page.getByRole('button', { name: 'Enregistrer les modifications' });
+    await changedGoalsButton.waitFor({ state: 'visible' });
+    assert.equal(await changedGoalsButton.isEnabled(), true, 'The goals button should enable after a valid change.');
     await calorieGoalInput.fill(originalCalorieGoal);
-    await page.getByRole('button', { name: 'Objectifs à jour' }).waitFor({ state: 'disabled' });
+    assert.equal(await page.getByRole('button', { name: 'Objectifs à jour' }).isDisabled(), true, 'Restoring saved values should disable the goals button again.');
 
     const [csvDownload] = await Promise.all([
       page.waitForEvent('download'),

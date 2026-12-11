@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Check, Cloud, Download, Droplets, Flame, LogOut, RefreshCw, RotateCcw, ShieldCheck, Target, UploadCloud, UserRound } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import type { IntakeEntry, UserSettings } from '../types/nutrition';
+import type { IntakeEntry, UserSettings, UXProfile } from '../types/nutrition';
 import { exportEntriesToCsv } from '../utils/nutrition';
 
 interface GoalsAccountViewProps {
@@ -14,6 +14,8 @@ interface GoalsAccountViewProps {
   onImportLocalToCloud: () => Promise<number>;
   onExportEntries: () => Promise<IntakeEntry[]>;
   onResetDemo: () => void;
+  uxProfile: UXProfile;
+  onChangeUxProfile: (profile: UXProfile) => void;
 }
 
 export function GoalsAccountView({
@@ -26,6 +28,8 @@ export function GoalsAccountView({
   onImportLocalToCloud,
   onExportEntries,
   onResetDemo,
+  uxProfile,
+  onChangeUxProfile,
 }: GoalsAccountViewProps) {
   const [calorieGoal, setCalorieGoal] = useState(String(settings.dailyCalorieGoal));
   const [hydrationGoal, setHydrationGoal] = useState(String(settings.dailyHydrationGoalMl));
@@ -140,7 +144,7 @@ export function GoalsAccountView({
         <div className="page-header-copy">
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-800">Personnalisez votre suivi</p>
           <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">Objectifs & compte</h1>
-          <p className="mt-1 text-sm leading-6 text-[#7b887d]">Gérez vos repères quotidiens, votre sauvegarde et vos données.</p>
+          <p data-ux-display="guided" className="mt-1 text-sm leading-6 text-[#7b887d]">Gérez vos repères quotidiens, votre sauvegarde et vos données.</p>
         </div>
       </header>
 
@@ -182,6 +186,41 @@ export function GoalsAccountView({
         </div>
       )}
 
+      <section className="surface-card p-5 sm:p-6" aria-labelledby="ux-profile-heading">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#edf4e8] text-[#286444]"><Target className="h-5 w-5" /></span>
+          <div className="min-w-0">
+            <h2 id="ux-profile-heading" className="font-display text-base font-bold text-[#1d3325]">Profil d’interface</h2>
+            <p data-ux-display="guided" className="mt-1 text-xs leading-5 text-[#7b887d]">Choisissez la présentation qui vous convient. Ce réglage ne modifie ni vos prises, ni vos objectifs nutritionnels.</p>
+          </div>
+        </div>
+        <div role="radiogroup" aria-labelledby="ux-profile-heading" className="mt-4 grid gap-2.5 sm:grid-cols-3">
+          <label className={`flex min-h-[104px] cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition ${uxProfile === 'essential' ? 'border-[#43855a] bg-[#edf4e8] shadow-[0_0_0_2px_rgba(67,133,90,.10)]' : 'border-[#e7ece2] bg-white hover:border-[#cbdcc3]'}`}>
+            <input id="ux-profile-essential" type="radio" name="ux-profile" value="essential" checked={uxProfile === 'essential'} onChange={() => onChangeUxProfile('essential')} className="mt-1 h-4 w-4 shrink-0 accent-[#28714b]" />
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-[#1d3325]">Essentiel</span>
+              <span className="mt-1 block text-[11px] leading-5 text-[#718075]">Une vue épurée, centrée sur les repères clés et les actions.</span>
+            </span>
+          </label>
+          <label className={`flex min-h-[104px] cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition ${uxProfile === 'guided' ? 'border-[#43855a] bg-[#edf4e8] shadow-[0_0_0_2px_rgba(67,133,90,.10)]' : 'border-[#e7ece2] bg-white hover:border-[#cbdcc3]'}`}>
+            <input id="ux-profile-guided" type="radio" name="ux-profile" value="guided" checked={uxProfile === 'guided'} onChange={() => onChangeUxProfile('guided')} className="mt-1 h-4 w-4 shrink-0 accent-[#28714b]" />
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-[#1d3325]">Accompagné</span>
+              <span className="mt-1 block text-[11px] leading-5 text-[#718075]">Des explications et conseils de lecture pour garder le fil.</span>
+              <span className="mt-2 inline-flex rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-bold text-[#3d714b]">Par défaut</span>
+            </span>
+          </label>
+          <label className={`flex min-h-[104px] cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition ${uxProfile === 'detailed' ? 'border-[#43855a] bg-[#edf4e8] shadow-[0_0_0_2px_rgba(67,133,90,.10)]' : 'border-[#e7ece2] bg-white hover:border-[#cbdcc3]'}`}>
+            <input id="ux-profile-detailed" type="radio" name="ux-profile" value="detailed" checked={uxProfile === 'detailed'} onChange={() => onChangeUxProfile('detailed')} className="mt-1 h-4 w-4 shrink-0 accent-[#28714b]" />
+            <span className="min-w-0">
+              <span className="block text-xs font-bold text-[#1d3325]">Détaillé</span>
+              <span className="mt-1 block text-[11px] leading-5 text-[#718075]">Les valeurs par portion et les informations plus précises.</span>
+            </span>
+          </label>
+        </div>
+        <p className="mt-3 text-[10px] leading-4 text-slate-400">Préférence enregistrée sur cet appareil, indépendamment de votre compte Google.</p>
+      </section>
+
       <div className="grid items-start gap-5 xl:grid-cols-12">
         <form onSubmit={handleSave} className="surface-card space-y-5 p-5 sm:p-6 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -204,7 +243,7 @@ export function GoalsAccountView({
                 <input id="goal-calories" type="number" step="1" min="500" max="10000" required value={calorieGoal} onChange={(event) => setCalorieGoal(event.target.value)} aria-invalid={calorieGoal === "" || Number(calorieGoal) < 500 || Number(calorieGoal) > 10000} aria-describedby="goal-calories-help" className="field-control pr-14 font-mono-num text-lg font-bold" />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">kcal/j</span>
               </div>
-              <p id="goal-calories-help" className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 500 à 10 000 kcal.</p>
+              <p id="goal-calories-help" data-ux-display="detailed" className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 500 à 10 000 kcal.</p>
             </div>
             <div className="rounded-2xl border border-[#edf0e8] bg-[#f7f8f3]/70 p-4">
               <label htmlFor="goal-hydration" className="field-label">Objectif d’hydratation</label>
@@ -212,13 +251,13 @@ export function GoalsAccountView({
                 <input id="goal-hydration" type="number" step="1" min="250" max="10000" required value={hydrationGoal} onChange={(event) => setHydrationGoal(event.target.value)} aria-invalid={hydrationGoal === "" || Number(hydrationGoal) < 250 || Number(hydrationGoal) > 10000} aria-describedby="goal-hydration-help" className="field-control pr-14 font-mono-num text-lg font-bold" />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">ml/j</span>
               </div>
-              <p id="goal-hydration-help" className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 250 à 10 000 ml.</p>
+              <p id="goal-hydration-help" data-ux-display="detailed" className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 250 à 10 000 ml.</p>
             </div>
           </div>
 
           <div className="rounded-2xl bg-[#edf4e8]/70 p-4">
             <div className="flex items-center gap-2 text-xs font-bold text-[#173d2b]"><ShieldCheck className="h-4 w-4 text-[#3d714b]" /> Vos repères sont personnels</div>
-            <p className="mt-1.5 text-[11px] leading-5 text-[#194c31]/70">Ils servent à afficher votre progression dans CarnetCal. Ils ne constituent pas une recommandation nutritionnelle ou médicale.</p>
+            <p data-ux-display="guided" className="mt-1.5 text-[11px] leading-5 text-[#194c31]/70">Ils servent à afficher votre progression dans CarnetCal. Ils ne constituent pas une recommandation nutritionnelle ou médicale.</p>
           </div>
 
           <button type="submit" disabled={saving || !validGoals || !goalsChanged} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#16482f] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto">

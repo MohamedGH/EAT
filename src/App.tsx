@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, UXProfile } from './types/nutrition';
 import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -14,6 +14,18 @@ const EntryComposer = lazy(() => import('./components/EntryComposer').then((modu
 const CatalogView = lazy(() => import('./components/CatalogView').then((module) => ({ default: module.CatalogView })));
 const TrendsView = lazy(() => import('./components/TrendsView').then((module) => ({ default: module.TrendsView })));
 const GoalsAccountView = lazy(() => import('./components/GoalsAccountView').then((module) => ({ default: module.GoalsAccountView })));
+
+const UX_PROFILE_STORAGE_KEY = 'carnetcal_ux_profile_v1';
+
+function getInitialUxProfile(): UXProfile {
+  try {
+    const stored = localStorage.getItem(UX_PROFILE_STORAGE_KEY);
+    if (stored === 'essential' || stored === 'guided' || stored === 'detailed') return stored;
+  } catch {
+    // The preference remains usable for this session when storage is unavailable.
+  }
+  return 'guided';
+}
 
 function ViewLoadingFallback() {
   return (
@@ -27,7 +39,17 @@ function ViewLoadingFallback() {
 export default function App() {
   const todayKey = useMemo(() => formatLocalDateKey(new Date()), []);
   const [activeTab, setActiveTab] = useState<AppTab>('journal');
+  const [uxProfile, setUxProfile] = useState<UXProfile>(getInitialUxProfile);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
+
+  const handleUxProfileChange = (profile: UXProfile) => {
+    setUxProfile(profile);
+    try {
+      localStorage.setItem(UX_PROFILE_STORAGE_KEY, profile);
+    } catch {
+      // The selected profile still applies until the app is closed.
+    }
+  };
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<IntakeEntry | null>(null);
   const [prefillItem, setPrefillItem] = useState<CatalogItem | null>(null);
@@ -144,7 +166,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-transparent pb-28 text-slate-900 lg:pb-12">
+    <div data-ux-profile={uxProfile} className="min-h-screen bg-transparent pb-28 text-slate-900 lg:pb-12">
       <TopBar activeTab={activeTab} onSelectTab={setActiveTab} onOpenQuickAdd={handleOpenQuickAdd} />
 
       <main className="mx-auto max-w-[1440px] space-y-7 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -317,6 +339,8 @@ export default function App() {
               onImportLocalToCloud={importLocalEntriesToCloud}
               onExportEntries={exportAllEntries}
               onResetDemo={resetLocalDemoData}
+              uxProfile={uxProfile}
+              onChangeUxProfile={handleUxProfileChange}
             />
           </Suspense>
         )}

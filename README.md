@@ -1,6 +1,6 @@
 # CarnetCal (EAT)
 
-CarnetCal est une application React de suivi alimentaire et hydrique. Elle permet de tenir un journal daté, calculer les apports à partir des quantités, gérer un catalogue personnel, consulter les tendances et synchroniser les données avec Firebase.
+CarnetCal est une application React de suivi alimentaire et hydrique. Elle permet de tenir un journal daté, calculer les apports à partir des quantités, gérer un catalogue personnel, consulter les tendances et synchroniser les données avec Firebase. Trois profils d’interface (Essentiel, Accompagné et Détaillé) permettent d’adapter le niveau d’explications et d’informations affichées ; ce choix est conservé localement sans modifier les données nutritionnelles.
 
 ## Stack
 
@@ -26,7 +26,7 @@ bun run test
 bun run build
 ```
 
-Les tests de navigateur automatisent les parcours principaux sur Chromium, à deux formats d'écran (ordinateur et mobile), et vérifient les noms accessibles des contrôles, le focus de la fenêtre modale, les navigations principales ainsi que les débordements horizontaux :
+Les tests de navigateur automatisent les parcours principaux sur Chromium, sur mobile, tablette et ordinateur. Ils vérifient les noms accessibles des contrôles, le focus de la fenêtre modale, les profils d’interface et leur persistance, les navigations principales ainsi que les débordements horizontaux :
 
 ```bash
 npm install --no-save --package-lock=false playwright

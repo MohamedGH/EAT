@@ -4,6 +4,8 @@ export type MealMoment = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 
 export type WeightMode = 'auto' | 'manual';
 
+export type UXProfile = 'essential' | 'guided' | 'detailed';
+
 export interface CatalogItem {
   id: string;
   name: string;

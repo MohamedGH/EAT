@@ -53,7 +53,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
           <div className="page-header-copy">
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#426e50]">Votre évolution</p>
             <h1 className="mt-1 font-display text-2xl font-bold tracking-[-.04em] text-[#1d3325] sm:text-3xl">Votre évolution</h1>
-            <p className="mt-1 text-sm leading-6 text-[#7b887d]">Prenez du recul sur vos apports et votre hydratation.</p>
+            <p data-ux-display="guided" className="mt-1 text-sm leading-6 text-[#7b887d]">Prenez du recul sur vos apports et votre hydratation.</p>
           </div>
         </div>
         <div role="group" aria-label="Période affichée" className="inline-flex w-full max-w-[220px] shrink-0 self-start rounded-xl bg-[#f0f3ec] p-1 sm:w-auto sm:self-auto">
@@ -70,7 +70,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-4 w-4" /></span>
           </div>
           <p className="mt-3 font-mono-num text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">{avgCalories.toLocaleString('fr-FR')}</p>
-          <p className="mt-1 text-[10px] text-[#7b887d]">kcal par jour actif</p>
+          <p data-ux-display="detailed" className="mt-1 text-[10px] text-[#7b887d]">kcal par jour actif</p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-orange-50"><div className="h-full rounded-full bg-orange-400" style={{ width: `${Math.min(100, settings.dailyCalorieGoal ? (avgCalories / settings.dailyCalorieGoal) * 100 : 0)}%` }} /></div>
           <p className="mt-1.5 text-[10px] font-semibold text-[#7b887d]">Objectif : {settings.dailyCalorieGoal.toLocaleString('fr-FR')} kcal</p>
         </article>
@@ -81,7 +81,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Droplets className="h-4 w-4" /></span>
           </div>
           <p className="mt-3 font-mono-num text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">{avgHydration.toLocaleString('fr-FR')}</p>
-          <p className="mt-1 text-[10px] text-[#7b887d]">ml par jour actif</p>
+          <p data-ux-display="detailed" className="mt-1 text-[10px] text-[#7b887d]">ml par jour actif</p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sky-50"><div className="h-full rounded-full bg-sky-500" style={{ width: `${Math.min(100, settings.dailyHydrationGoalMl ? (avgHydration / settings.dailyHydrationGoalMl) * 100 : 0)}%` }} /></div>
           <p className="mt-1.5 text-[10px] font-semibold text-[#7b887d]">Objectif : {settings.dailyHydrationGoalMl.toLocaleString('fr-FR')} ml</p>
         </article>
@@ -92,7 +92,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf4e8] text-[#286444]"><CalendarCheck className="h-4 w-4" /></span>
           </div>
           <p className="mt-3 font-mono-num text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">{activeDays.length}<span className="ml-1 text-sm font-semibold text-slate-400">/ {daysCount}</span></p>
-          <p className="mt-1 text-[10px] text-[#7b887d]">jours avec au moins une prise</p>
+          <p data-ux-display="detailed" className="mt-1 text-[10px] text-[#7b887d]">jours avec au moins une prise</p>
           <p className="mt-3 text-[10px] font-semibold text-[#286444]">{Math.round((activeDays.length / daysCount) * 100)} % de la période suivie</p>
           <p className="mt-1.5 text-[10px] text-[#7b887d]">Objectif calorique atteint : <span className="font-bold text-[#286444]">{calorieGoalDays} / {activeDays.length}</span> jour(s) renseigné(s)</p>
         </article>
@@ -103,7 +103,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><Activity className="h-4 w-4" /></span>
           </div>
           <p className="mt-3 font-mono-num text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">{stats.reduce((sum, day) => sum + day.entryCount, 0)}</p>
-          <p className="mt-1 text-[10px] text-[#7b887d]">sur les {daysCount} derniers jours</p>
+          <p data-ux-display="detailed" className="mt-1 text-[10px] text-[#7b887d]">sur les {daysCount} derniers jours</p>
           <div className="mt-3 flex items-center gap-1.5 text-[10px] font-semibold text-[#7b887d]">
             {caloriesTrend > 0 ? <ArrowUpRight className="h-3.5 w-3.5 text-orange-600" /> : caloriesTrend < 0 ? <ArrowDownRight className="h-3.5 w-3.5 text-[#3d714b]" /> : <Activity className="h-3.5 w-3.5 text-slate-400" />}
             {firstActiveDay && lastActiveDay && firstActiveDay.dateKey !== lastActiveDay.dateKey
@@ -117,7 +117,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
         <div className="flex flex-col gap-2 border-b border-[#edf0e8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h2 className="font-display text-sm font-bold text-[#1d3325]">Apports caloriques par jour</h2>
-            <p className="mt-1 text-xs text-[#7b887d]">Sélectionnez une colonne pour ouvrir cette journée dans le journal.</p>
+            <p data-ux-display="guided" className="mt-1 text-xs text-[#7b887d]">Sélectionnez une colonne pour ouvrir cette journée dans le journal.</p>
           </div>
           <span className="inline-flex items-center gap-2 text-[10px] font-semibold text-[#7b887d]"><span className="h-2 w-2 rounded-full bg-amber-400" /> Objectif : {settings.dailyCalorieGoal.toLocaleString('fr-FR')} kcal</span>
         </div>
