@@ -37,9 +37,9 @@ export function MobileBottomNav({ activeTab, onSelectTab, onOpenQuickAdd }: Mobi
   return (
     <nav
       aria-label="Navigation mobile"
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#e4eadd] bg-[#fbfcf8]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(27,65,43,.08)] backdrop-blur-2xl md:hidden"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#e4eadd] bg-[#fbfcf8]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(27,65,43,.08)] backdrop-blur-2xl lg:hidden"
     >
-      <div className="mx-auto grid h-[70px] max-w-xl grid-cols-5 items-center px-2">
+      <div className="mx-auto grid h-[70px] max-w-2xl grid-cols-5 items-center px-2">
         {navItems.slice(0, 2).map(renderItem)}
         <button
           type="button"

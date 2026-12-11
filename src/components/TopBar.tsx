@@ -34,7 +34,7 @@ export function TopBar({ activeTab, onSelectTab, onOpenQuickAdd }: TopBarProps) 
           </span>
         </button>
 
-        <nav aria-label="Navigation principale" className="hidden items-center gap-1 rounded-[17px] border border-[#e8ede3] bg-[#f2f5ee] p-1 md:flex">
+        <nav aria-label="Navigation principale" className="hidden items-center gap-1 rounded-[17px] border border-[#e8ede3] bg-[#f2f5ee] p-1 lg:flex">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             const Icon = item.icon;
@@ -60,7 +60,7 @@ export function TopBar({ activeTab, onSelectTab, onOpenQuickAdd }: TopBarProps) 
         <button
           type="button"
           onClick={(event) => onOpenQuickAdd(event.currentTarget)}
-          className="hidden min-h-11 items-center gap-2 rounded-[14px] bg-[#1d5b3b] px-4 text-[12px] font-bold text-white shadow-[0_6px_16px_rgba(29,91,59,.19)] transition-all hover:-translate-y-0.5 hover:bg-[#16482f] hover:shadow-[0_9px_20px_rgba(29,91,59,.24)] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:inline-flex"
+          className="hidden min-h-11 items-center gap-2 rounded-[14px] bg-[#1d5b3b] px-4 text-[12px] font-bold text-white shadow-[0_6px_16px_rgba(29,91,59,.19)] transition-all hover:-translate-y-0.5 hover:bg-[#16482f] hover:shadow-[0_9px_20px_rgba(29,91,59,.24)] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 lg:inline-flex"
         >
           <Plus className="h-4 w-4" strokeWidth={2.6} />
           Nouvelle prise

@@ -313,12 +313,53 @@ async function testMobile(browser) {
   }
 }
 
+async function testResponsiveBreakpoints(browser) {
+  const breakpoints = [
+    { width: 768, navigation: 'mobile' },
+    { width: 1024, navigation: 'desktop' },
+  ];
+
+  for (const breakpoint of breakpoints) {
+    const { context, page, pageErrors } = await preparePage(browser, {
+      width: breakpoint.width,
+      height: 900,
+    });
+
+    try {
+      if (breakpoint.navigation === 'mobile') {
+        const mobileNav = page.getByRole('navigation', { name: 'Navigation mobile' });
+        await mobileNav.waitFor({ state: 'visible' });
+        await page.getByRole('navigation', { name: 'Navigation principale' }).waitFor({ state: 'hidden' });
+        await mobileNav.getByRole('button', { name: 'Tendances' }).click();
+      } else {
+        const desktopNav = page.getByRole('navigation', { name: 'Navigation principale' });
+        await desktopNav.waitFor({ state: 'visible' });
+        await page.getByRole('navigation', { name: 'Navigation mobile' }).waitFor({ state: 'hidden' });
+        await desktopNav.getByRole('button', { name: 'Tendances' }).click();
+      }
+
+      await page.getByRole('heading', { name: 'Votre évolution' }).waitFor({ state: 'visible' });
+      await assertNoHorizontalOverflow(page, `Navigation ${breakpoint.navigation} à ${breakpoint.width}px`);
+      await assertAccessibleControls(page, `Navigation ${breakpoint.navigation} à ${breakpoint.width}px`);
+      assert.deepEqual(
+        pageErrors,
+        [],
+        `The ${breakpoint.width}px breakpoint should not trigger uncaught JavaScript errors.`,
+      );
+      console.log(`✓ Navigation responsive à ${breakpoint.width}px : ${breakpoint.navigation}.`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 let browser;
 try {
   await waitForServer();
   browser = await chromium.launch({ headless: true });
   await testDesktop(browser);
   console.log('✓ Parcours desktop : navigation, formulaires, ajout au journal et focus clavier.');
+  await testResponsiveBreakpoints(browser);
   await testMobile(browser);
   console.log('✓ Parcours mobile : navigation complète, fenêtre de saisie et absence de débordement horizontal.');
   console.log('✓ Aucun bouton ou champ de formulaire sans nom accessible.');
