@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXProfile } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator, UXProfile } from './types/nutrition';
 import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -20,9 +20,13 @@ const UX_DISPLAY_SETTINGS_STORAGE_KEY = 'carnetcal_ux_display_settings_v1';
 
 const DEFAULT_UX_DISPLAY_SETTINGS: UXDisplaySettings = {
   journalCards: { guidance: true, dailySummary: true, quickAdd: true, dayOverview: true },
+  journalCardOrder: ['guidance', 'quickAdd', 'dayOverview'],
   trendCards: { frequentItems: true, goalSummary: true },
+  trendCardOrder: ['frequentItems', 'goalSummary'],
   trendCharts: { calories: true, hydration: true },
+  trendChartOrder: ['calories', 'hydration'],
   trendIndicators: { avgCalories: true, avgHydration: true, trackedDays: true, recordedEntries: true },
+  trendIndicatorOrder: ['avgCalories', 'avgHydration', 'trackedDays', 'recordedEntries'],
 };
 
 function getInitialUxProfile(): UXProfile {
@@ -45,6 +49,12 @@ function readBooleanGroup<T extends Record<string, boolean>>(stored: unknown, de
   return result;
 }
 
+function readOrder<T extends string>(stored: unknown, defaults: readonly T[]): T[] {
+  if (!Array.isArray(stored)) return [...defaults];
+  const valid = stored.filter((value): value is T => typeof value === 'string' && defaults.includes(value as T));
+  return [...new Set(valid), ...defaults.filter((value) => !valid.includes(value))];
+}
+
 function getInitialUxDisplaySettings(): UXDisplaySettings {
   try {
     const stored = localStorage.getItem(UX_DISPLAY_SETTINGS_STORAGE_KEY);
@@ -54,9 +64,13 @@ function getInitialUxDisplaySettings(): UXDisplaySettings {
     const groups = parsed as Partial<UXDisplaySettings>;
     return {
       journalCards: readBooleanGroup(groups.journalCards, DEFAULT_UX_DISPLAY_SETTINGS.journalCards),
+      journalCardOrder: readOrder(groups.journalCardOrder, DEFAULT_UX_DISPLAY_SETTINGS.journalCardOrder),
       trendCards: readBooleanGroup(groups.trendCards, DEFAULT_UX_DISPLAY_SETTINGS.trendCards),
+      trendCardOrder: readOrder(groups.trendCardOrder, DEFAULT_UX_DISPLAY_SETTINGS.trendCardOrder),
       trendCharts: readBooleanGroup(groups.trendCharts, DEFAULT_UX_DISPLAY_SETTINGS.trendCharts),
+      trendChartOrder: readOrder(groups.trendChartOrder, DEFAULT_UX_DISPLAY_SETTINGS.trendChartOrder),
       trendIndicators: readBooleanGroup(groups.trendIndicators, DEFAULT_UX_DISPLAY_SETTINGS.trendIndicators),
+      trendIndicatorOrder: readOrder(groups.trendIndicatorOrder, DEFAULT_UX_DISPLAY_SETTINGS.trendIndicatorOrder),
     };
   } catch {
     // Invalid or unavailable local storage falls back to the complete layout.
@@ -284,7 +298,7 @@ export default function App() {
 
               <aside className="space-y-4 lg:col-span-4">
                 {activeUxDisplaySettings.journalCards.guidance && (
-                <section data-ux-display="guided" className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
+                <section data-ux-display="guided" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('guidance') }} className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
                   <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full border border-[#cbdcc3]/60" />
                   <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-[#cbdcc3]/50" />
                   <div className="relative">
@@ -308,7 +322,7 @@ export default function App() {
                 )}
 
                 {activeUxDisplaySettings.journalCards.quickAdd && (
-                <section className="surface-card p-5 sm:p-5">
+                <section style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('quickAdd') }} className="surface-card p-5 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h2 className="font-display text-sm font-bold text-slate-900">Ajout rapide</h2>
@@ -338,7 +352,7 @@ export default function App() {
                 )}
 
                 {activeUxDisplaySettings.journalCards.dayOverview && (
-                <section className="surface-card p-5">
+                <section style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('dayOverview') }} className="surface-card p-5">
                   <h2 className="font-display text-sm font-bold text-slate-900">Votre journée</h2>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-emerald-50/80 p-3">
