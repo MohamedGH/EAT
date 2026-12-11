@@ -67,7 +67,7 @@ export function DailySummaryBar({ summary, settings, todayKey }: DailySummaryBar
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e6f3fb] text-[#347ca4]"><Droplets className="h-4 w-4" /></span>
               Hydratation
             </div>
-            <span className="text-[9px] font-bold uppercase tracking-wide text-[#9aa49a]">EAU & BOISSONS</span>
+            <span className="hidden text-[9px] font-bold uppercase tracking-wide text-[#9aa49a] sm:inline">EAU & BOISSONS</span>
           </div>
           <div className="mt-3">
             <p data-testid="daily-total-hydration" className="font-mono-num text-[25px] font-bold tracking-[-.05em] text-[#1b2e21] sm:text-[30px]">{summary.totalDrinkVolumeMl.toLocaleString('fr-FR')} <span className="text-xs font-semibold tracking-normal text-[#8a968b]">ml</span></p>
