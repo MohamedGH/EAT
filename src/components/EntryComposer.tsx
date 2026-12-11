@@ -24,6 +24,7 @@ interface EntryComposerProps {
   defaultDateKey: string;
   editingEntry?: IntakeEntry | null;
   prefillItem?: CatalogItem | null;
+  returnFocusTarget?: HTMLElement | null;
   onSubmit: (payload: NewEntryPayload, editingId?: string) => Promise<string | null>;
 }
 
@@ -40,6 +41,7 @@ export function EntryComposer({
   defaultDateKey,
   editingEntry,
   prefillItem,
+  returnFocusTarget,
   onSubmit,
 }: EntryComposerProps) {
   const [category, setCategory] = useState<IntakeCategory>('food');
@@ -98,9 +100,11 @@ export function EntryComposer({
   useLayoutEffect(() => {
     if (mode !== 'modal' || !isOpen) return;
 
-    previousFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+    previousFocusRef.current = returnFocusTarget?.isConnected
+      ? returnFocusTarget
+      : document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -162,7 +166,7 @@ export function EntryComposer({
         previousFocusRef.current.focus({ preventScroll: true });
       }
     };
-  }, [mode, isOpen]);
+  }, [mode, isOpen, returnFocusTarget]);
 
   const filteredSuggestions = useMemo(() => {
     const queryText = name.trim().toLocaleLowerCase('fr');
