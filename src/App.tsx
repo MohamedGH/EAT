@@ -136,11 +136,12 @@ export default function App() {
             <DashboardHero
               summary={daySummary}
               settings={settings}
+              todayKey={todayKey}
               onOpenAdd={handleOpenQuickAdd}
               onOpenTrends={() => setActiveTab('trends')}
             />
             <DateStrip selectedDate={selectedDate} todayKey={todayKey} onSelectDate={setSelectedDate} />
-            <DailySummaryBar summary={daySummary} settings={settings} />
+            <DailySummaryBar summary={daySummary} settings={settings} todayKey={todayKey} />
 
             <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
               <div className="min-w-0 space-y-4 lg:col-span-8">
