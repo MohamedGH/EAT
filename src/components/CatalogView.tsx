@@ -6,7 +6,7 @@ import { computeCalories, formatWeightUnit } from '../utils/nutrition';
 
 interface CatalogViewProps {
   catalog: CatalogItem[];
-  onQuickAddFromCatalog: (item: CatalogItem) => void;
+  onQuickAddFromCatalog: (item: CatalogItem, trigger?: HTMLElement) => void;
   onCreateCustomItem: (payload: NewCustomItemPayload) => Promise<{ error: string | null }>;
   onDeleteCustomItem: (id: string) => Promise<void>;
 }
@@ -189,7 +189,7 @@ export function CatalogView({
                           <button type="button" onClick={() => void handleDelete(item.id)} className="min-h-8 rounded-lg bg-rose-600 px-2.5 text-[10px] font-bold text-white hover:bg-rose-700">Confirmer</button>
                         </div>
                       ) : (
-                        <button type="button" onClick={() => onQuickAddFromCatalog(item)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-[#16482f]">
+                        <button type="button" onClick={(event) => onQuickAddFromCatalog(item, event.currentTarget)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-[#16482f]">
                           <Plus className="h-3.5 w-3.5" /> Ajouter au journal
                         </button>
                       )}
