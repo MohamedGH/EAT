@@ -1,0 +1,233 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+
+const baseURL = process.env.EAT_E2E_URL ?? 'http://127.0.0.1:4178';
+const server = spawn('bun', ['run', 'vite', '--host', '127.0.0.1', '--port', '4178', '--strictPort'], {
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: { ...process.env, CI: 'true' },
+});
+
+let serverOutput = '';
+server.stdout.setEncoding('utf8').on('data', (chunk) => { serverOutput += chunk; });
+server.stderr.setEncoding('utf8').on('data', (chunk) => { serverOutput += chunk; });
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (server.exitCode !== null) {
+      throw new Error(`Vite exited before becoming ready.\n${serverOutput}`);
+    }
+
+    try {
+      const response = await fetch(baseURL, { signal: AbortSignal.timeout(1500) });
+      if (response.ok) return;
+    } catch {
+      // The dev server is still starting.
+    }
+    await delay(500);
+  }
+
+  throw new Error(`Vite did not become ready at ${baseURL}.\n${serverOutput}`);
+}
+
+async function blockRemoteServices(page) {
+  const blockedPatterns = [
+    'https://firestore.googleapis.com/**',
+    'https://identitytoolkit.googleapis.com/**',
+    'https://securetoken.googleapis.com/**',
+    'https://fonts.googleapis.com/**',
+    'https://fonts.gstatic.com/**',
+  ];
+  for (const pattern of blockedPatterns) {
+    await page.route(pattern, (route) => route.abort());
+  }
+}
+
+async function assertNoHorizontalOverflow(page, label) {
+  const measurements = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+  }));
+  assert.ok(
+    measurements.document <= measurements.viewport + 1
+      && measurements.body <= measurements.viewport + 1,
+    `${label}: horizontal overflow detected (${JSON.stringify(measurements)})`,
+  );
+}
+
+async function assertAccessibleControls(page, label) {
+  const unnamedButtons = await page.locator('button').evaluateAll((buttons) =>
+    buttons
+      .filter((button) => {
+        const name = button.getAttribute('aria-label')?.trim()
+          || button.getAttribute('aria-labelledby')?.trim()
+          || button.getAttribute('title')?.trim()
+          || button.textContent?.trim();
+        return !name;
+      })
+      .map((button) => button.outerHTML.slice(0, 180)),
+  );
+  assert.deepEqual(unnamedButtons, [], `${label}: buttons without an accessible name`);
+
+  const unnamedFields = await page.locator('input:not([type="hidden"]), select, textarea').evaluateAll((fields) =>
+    fields
+      .filter((field) => {
+        const namedByAttribute = field.getAttribute('aria-label')?.trim()
+          || field.getAttribute('aria-labelledby')?.trim();
+        const labelled = field.labels && field.labels.length > 0;
+        return !namedByAttribute && !labelled;
+      })
+      .map((field) => field.outerHTML.slice(0, 180)),
+  );
+  assert.deepEqual(unnamedFields, [], `${label}: form fields without an accessible label`);
+}
+
+async function preparePage(browser, viewport) {
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 1,
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await blockRemoteServices(page);
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible', timeout: 20000 });
+  return { context, page, pageErrors };
+}
+
+async function testDesktop(browser) {
+  const { context, page, pageErrors } = await preparePage(browser, { width: 1440, height: 1000 });
+  try {
+    await assertNoHorizontalOverflow(page, 'Accueil desktop');
+    await assertAccessibleControls(page, 'Accueil desktop');
+
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await nav.getByRole('button', { name: 'Catalogue' }).click();
+    await page.getByRole('heading', { name: 'Votre bibliothèque alimentaire' }).waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Catalogue desktop');
+    await assertAccessibleControls(page, 'Catalogue desktop');
+
+    await nav.getByRole('button', { name: 'Tendances' }).click();
+    await page.getByRole('heading', { name: 'Votre évolution' }).waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Tendances desktop');
+    await assertAccessibleControls(page, 'Tendances desktop');
+
+    await nav.getByRole('button', { name: 'Objectifs' }).click();
+    await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Objectifs desktop');
+    await assertAccessibleControls(page, 'Objectifs desktop');
+
+    await nav.getByRole('button', { name: 'Journal' }).click();
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
+
+    const addTrigger = page.getByRole('button', { name: 'Nouvelle prise' });
+    await addTrigger.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor({ state: 'visible' });
+    assert.equal(await dialog.getAttribute('aria-modal'), 'true');
+    assert.equal(await dialog.getAttribute('aria-labelledby'), 'entry-composer-title-modal');
+    assert.equal(await page.locator('#entry-name-modal').evaluate((input) => document.activeElement === input), true,
+      'The first field should receive focus when the dialog opens.');
+
+    const lastFocusable = dialog.locator('button:not([disabled]), input:not([disabled]), select:not([disabled]), summary').last();
+    await lastFocusable.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(
+      await dialog.evaluate((element) => element.contains(document.activeElement)),
+      true,
+      'Tab navigation must remain inside the dialog.',
+    );
+
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.match(
+      await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''),
+      /Nouvelle prise/,
+      'Focus should return to the button that opened the dialog.',
+    );
+
+    await nav.getByRole('button', { name: 'Catalogue' }).click();
+    await page.getByRole('heading', { name: 'Votre bibliothèque alimentaire' }).waitFor({ state: 'visible' });
+    const firstAddButton = page.getByRole('button', { name: 'Ajouter au journal' }).first();
+    await firstAddButton.click();
+    const quickAddDialog = page.getByRole('dialog');
+    await quickAddDialog.waitFor({ state: 'visible' });
+    const selectedName = await quickAddDialog.locator('#entry-name-modal').inputValue();
+    assert.ok(selectedName.length > 0, 'Choosing a catalogue item should prefill the entry name.');
+
+    const saveButton = quickAddDialog.getByRole('button', { name: 'Ajouter à mon journal' });
+    await saveButton.waitFor({ state: 'visible' });
+    await saveButton.click();
+    await quickAddDialog.waitFor({ state: 'hidden' });
+    await page.locator('[data-testid="journal-entry-row"]').filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Journal desktop après ajout');
+
+    assert.deepEqual(pageErrors, [], 'The desktop flow should not trigger uncaught JavaScript errors.');
+  } finally {
+    await context.close();
+  }
+}
+
+async function testMobile(browser) {
+  const { context, page, pageErrors } = await preparePage(browser, { width: 390, height: 844 });
+  try {
+    const mobileNav = page.getByRole('navigation', { name: 'Navigation mobile' });
+    await mobileNav.waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Journal mobile');
+    await assertAccessibleControls(page, 'Journal mobile');
+
+    await mobileNav.getByRole('button', { name: 'Catalogue' }).click();
+    await page.getByRole('heading', { name: 'Votre bibliothèque alimentaire' }).waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Catalogue mobile');
+    await assertAccessibleControls(page, 'Catalogue mobile');
+
+    await mobileNav.getByRole('button', { name: 'Tendances' }).click();
+    await page.getByRole('heading', { name: 'Votre évolution' }).waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Tendances mobile');
+
+    await mobileNav.getByRole('button', { name: 'Objectifs' }).click();
+    await page.getByRole('heading', { name: 'Objectifs & compte' }).waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Objectifs mobile');
+
+    const addTrigger = mobileNav.getByRole('button', { name: 'Ajouter une prise' });
+    await addTrigger.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor({ state: 'visible' });
+    await dialog.getByRole('button', { name: 'Fermer le formulaire' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.match(
+      await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''),
+      /Ajouter une prise/,
+      'Closing the mobile dialog should restore focus to the add button.',
+    );
+
+    await assertNoHorizontalOverflow(page, 'Objectifs mobile après fermeture du formulaire');
+    assert.deepEqual(pageErrors, [], 'The mobile flow should not trigger uncaught JavaScript errors.');
+  } finally {
+    await context.close();
+  }
+}
+
+let browser;
+try {
+  await waitForServer();
+  browser = await chromium.launch({ headless: true });
+  await testDesktop(browser);
+  console.log('✓ Parcours desktop : navigation, formulaires, ajout au journal et focus clavier.');
+  await testMobile(browser);
+  console.log('✓ Parcours mobile : navigation complète, fenêtre de saisie et absence de débordement horizontal.');
+  console.log('✓ Aucun bouton ou champ de formulaire sans nom accessible.');
+} finally {
+  if (browser) await browser.close();
+  if (server.exitCode === null) {
+    server.kill('SIGTERM');
+    await Promise.race([
+      new Promise((resolve) => server.once('exit', resolve)),
+      delay(3000),
+    ]);
+  }
+}
