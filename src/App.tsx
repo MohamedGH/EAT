@@ -34,6 +34,7 @@ export default function App() {
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const {
+    authReady,
     user,
     loadingCloud,
     loadingMoreEntries,
@@ -67,6 +68,25 @@ export default function App() {
       .map((id) => fullCatalog.find((item) => item.id === id))
       .filter((item): item is CatalogItem => Boolean(item));
   }, [fullCatalog]);
+
+  if (!authReady) {
+    return (
+      <main
+        className="flex min-h-screen items-center justify-center bg-[#f7f8f3] px-4"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <div className="flex w-full max-w-sm items-center gap-4 rounded-3xl border border-[#e4eadf] bg-white/90 p-5 shadow-sm">
+          <span className="h-6 w-6 shrink-0 animate-spin rounded-full border-[3px] border-[#dce8d4] border-t-[#286444]" />
+          <div>
+            <h1 className="font-display text-sm font-bold text-[#1d3325]">Préparation de CarnetCal</h1>
+            <p className="mt-1 text-xs leading-5 text-[#7b887d]">Restauration de votre session et de vos données…</p>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   const handleOpenQuickAdd = (trigger?: HTMLElement) => {
     modalReturnFocusRef.current = trigger ?? (

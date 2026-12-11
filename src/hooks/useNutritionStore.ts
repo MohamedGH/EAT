@@ -45,6 +45,14 @@ const STORAGE_SEEDED_KEY = 'carnetcal_seeded_v1';
 const PAGE_SIZE = 300;
 const IMPORT_BATCH_SIZE = 100;
 
+function readLocalString(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 function readLocalJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -146,7 +154,7 @@ export function useNutritionStore() {
   const [hasMoreEntries, setHasMoreEntries] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [entries, setEntries] = useState<IntakeEntry[]>(() => {
-    const seeded = localStorage.getItem(STORAGE_SEEDED_KEY);
+    const seeded = readLocalString(STORAGE_SEEDED_KEY);
     if (!seeded) {
       const initial = createDeterministicSeedEntries(formatLocalDateKey(new Date()));
       writeLocalJson(STORAGE_ENTRIES_KEY, initial);
