@@ -18,6 +18,7 @@ import {
   writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import {
   auth,
@@ -609,7 +610,7 @@ export function useNutritionStore() {
 
     try {
       while (true) {
-        const page = await getDocs(
+        const pageSnapshot: QuerySnapshot<DocumentData> = await getDocs(
           query(
             collection(db, entriesPath),
             where('userId', '==', user.uid),
@@ -620,9 +621,9 @@ export function useNutritionStore() {
           )
         );
 
-        exported.push(...page.docs.map(toIntakeEntry));
-        const lastDocument = page.docs.at(-1) ?? null;
-        if (page.docs.length < PAGE_SIZE || !lastDocument) break;
+        exported.push(...pageSnapshot.docs.map(toIntakeEntry));
+        const lastDocument: QueryDocumentSnapshot<DocumentData> | undefined = pageSnapshot.docs.at(-1);
+        if (pageSnapshot.size < PAGE_SIZE || !lastDocument) break;
         cursor = lastDocument;
       }
 

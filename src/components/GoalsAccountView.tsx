@@ -89,7 +89,10 @@ export function GoalsAccountView({
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "Impossible de préparer l'export.");
     } finally {
-      if (downloadUrl) window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      if (downloadUrl) {
+        const objectUrl = downloadUrl;
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      }
       setExporting(false);
     }
   };
