@@ -47,16 +47,16 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="page-header">
         <div className="flex items-start gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-[#eaf1e5] text-[#426e50]"><BarChart3 className="h-5 w-5" /></span>
-          <div>
+          <div className="page-header-copy">
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#426e50]">Votre évolution</p>
             <h1 className="mt-1 font-display text-2xl font-bold tracking-[-.04em] text-[#1d3325] sm:text-3xl">Votre évolution</h1>
             <p className="mt-1 text-sm leading-6 text-[#7b887d]">Prenez du recul sur vos apports et votre hydratation.</p>
           </div>
         </div>
-        <div role="group" aria-label="Période affichée" className="inline-flex self-start rounded-xl bg-[#f0f3ec] p-1 sm:self-auto">
+        <div role="group" aria-label="Période affichée" className="inline-flex w-full max-w-[220px] shrink-0 self-start rounded-xl bg-[#f0f3ec] p-1 sm:w-auto sm:self-auto">
           {([7, 14] as const).map((range) => (
             <button key={range} type="button" onClick={() => setDaysCount(range)} aria-pressed={daysCount === range} className={`min-h-9 rounded-lg px-4 text-xs font-bold transition ${daysCount === range ? 'bg-white text-[#194c31] shadow-sm' : 'text-[#7b887d] hover:text-[#263b2d]'}`}>{range} jours</button>
           ))}
@@ -94,6 +94,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
           <p className="mt-3 font-mono-num text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">{activeDays.length}<span className="ml-1 text-sm font-semibold text-slate-400">/ {daysCount}</span></p>
           <p className="mt-1 text-[10px] text-[#7b887d]">jours avec au moins une prise</p>
           <p className="mt-3 text-[10px] font-semibold text-[#286444]">{Math.round((activeDays.length / daysCount) * 100)} % de la période suivie</p>
+          <p className="mt-1.5 text-[10px] text-[#7b887d]">Objectif calorique atteint : <span className="font-bold text-[#286444]">{calorieGoalDays} / {activeDays.length}</span> jour(s) renseigné(s)</p>
         </article>
 
         <article className="surface-card p-4 sm:p-5">
@@ -195,7 +196,7 @@ export function TrendsView({ entries, todayKey, settings, onSelectDateFromChart 
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><TrendingUp className="h-4 w-4" /></span>
               <div>
                 <h2 className="font-display text-sm font-bold text-[#1d3325]">Vos habitudes fréquentes</h2>
-                <p className="mt-0.5 text-[10px] text-[#7b887d]">Les aliments les plus présents sur cette période.</p>
+                <p className="mt-0.5 text-[10px] text-[#7b887d]">Les aliments et boissons les plus présents sur cette période.</p>
               </div>
             </div>
           </div>
