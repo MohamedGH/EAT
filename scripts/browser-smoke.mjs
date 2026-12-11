@@ -144,8 +144,28 @@ async function testDesktop(browser) {
     assert.equal(await page.locator('#entry-name-modal').evaluate((input) => document.activeElement === input), true,
       'The first field should receive focus when the dialog opens.');
 
-    const lastFocusable = dialog.locator('button:not([disabled]):visible, input:not([disabled]):visible, select:not([disabled]):visible, summary:visible').last();
-    await lastFocusable.focus();
+    const focusBoundary = await dialog.evaluate((element) => {
+      const selector = [
+        'a[href]',
+        'button:not([disabled])',
+        'input:not([disabled]):not([type="hidden"])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        'summary',
+        '[tabindex]:not([tabindex="-1"])',
+      ].join(',');
+      const focusable = Array.from(element.querySelectorAll(selector))
+        .filter((candidate) => candidate.getClientRects().length > 0);
+      const last = focusable[focusable.length - 1];
+      last?.focus();
+      return {
+        count: focusable.length,
+        focusedLast: Boolean(last && document.activeElement === last),
+        activeTag: document.activeElement?.tagName ?? 'none',
+      };
+    });
+    assert.ok(focusBoundary.count > 0 && focusBoundary.focusedLast,
+      `The last focusable dialog control should receive focus (${JSON.stringify(focusBoundary)}).`);
     await page.keyboard.press('Tab');
     assert.equal(
       await dialog.evaluate((element) => element.contains(document.activeElement)),
