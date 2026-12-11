@@ -43,7 +43,10 @@ export function MobileBottomNav({ activeTab, onSelectTab, onOpenQuickAdd }: Mobi
         {navItems.slice(0, 2).map(renderItem)}
         <button
           type="button"
-          onClick={onOpenQuickAdd}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            onOpenQuickAdd();
+          }}
           aria-label="Ajouter une prise"
           className="mx-1 flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[18px] bg-gradient-to-br from-[#2b7950] to-[#17452f] text-white shadow-[0_7px_17px_rgba(29,91,59,.25)] transition-transform active:scale-95"
         >
