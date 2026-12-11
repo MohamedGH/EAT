@@ -7,104 +7,120 @@ interface DailySummaryBarProps {
 }
 
 export function DailySummaryBar({ summary, settings }: DailySummaryBarProps) {
-  const isOverCalorieGoal = summary.remainingCalories < 0;
-  const radius = 27;
+  const calorieProgress = Math.max(0, Math.min(100, summary.calorieProgressPct));
+  const hydrationProgress = Math.max(0, Math.min(100, summary.hydrationProgressPct));
+  const overGoal = summary.remainingCalories < 0;
+  const radius = 30;
   const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (summary.calorieProgressPct / 100) * circumference;
-  const drinkLiters = (summary.totalDrinkVolumeMl / 1000).toFixed(2).replace('.', ',');
-  const hydrationGoalLiters = (settings.dailyHydrationGoalMl / 1000).toFixed(1).replace('.', ',');
+  const dashOffset = circumference - (calorieProgress / 100) * circumference;
+  const drinkLiters = (summary.totalDrinkVolumeMl / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const hydrationGoalLiters = (settings.dailyHydrationGoalMl / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  const foodShare = summary.totalCalories ? Math.min(100, (summary.foodCalories / summary.totalCalories) * 100) : 0;
+  const drinkShare = summary.totalCalories ? Math.min(100, (summary.drinkCalories / summary.totalCalories) * 100) : 0;
 
   return (
-    <section aria-label="Résumé nutritionnel du jour" className="space-y-3">
-      <div className="flex items-center justify-between gap-3 px-1">
+    <section aria-label="Résumé nutritionnel du jour" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
-          <h2 className="font-display text-sm font-bold text-slate-800">En un coup d'œil</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Vos repères de la journée</p>
+          <p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#718675]">Votre tableau de bord</p>
+          <h2 className="mt-1 font-display text-lg font-bold tracking-[-.03em] text-[#1d3325] sm:text-xl">Les indicateurs du jour</h2>
+          <p className="mt-0.5 text-xs text-[#7d897e]">Une lecture simple de vos apports et de votre activité.</p>
         </div>
-        <span className="rounded-full border border-emerald-100 bg-emerald-50/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.08em] text-emerald-800">
-          Récapitulatif
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#dce9d5] bg-[#f0f6eb] px-3 py-1.5 text-[10px] font-bold text-[#3d714b]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#63a56b]" /> Mis à jour avec le journal
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <article className="surface-card flex min-h-[138px] items-center justify-between gap-2 p-3.5 sm:min-h-[154px] sm:p-5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-800"><Flame className="h-3.5 w-3.5" /></span>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <article className="surface-card flex min-h-[168px] flex-col justify-between p-4 sm:min-h-[182px] sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[#66766a]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#fff0df] text-[#c16d2a]"><Flame className="h-4 w-4" /></span>
               Calories
             </div>
-            <div className="mt-2 flex flex-wrap items-baseline gap-1">
-              <span data-testid="daily-total-calories" className="font-mono-num text-[23px] font-bold tracking-tight text-slate-900 sm:text-[27px]">{summary.totalCalories}</span>
-              <span className="text-[10px] text-slate-400">/ {settings.dailyCalorieGoal}</span>
+            <span className="text-[9px] font-bold uppercase tracking-wide text-[#9aa49a]">KCAL</span>
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p data-testid="daily-total-calories" className="font-mono-num text-[25px] font-bold tracking-[-.05em] text-[#1b2e21] sm:text-[30px]">{summary.totalCalories.toLocaleString('fr-FR')}</p>
+              <p className="mt-1 text-[10px] text-[#8a968b]">sur {settings.dailyCalorieGoal.toLocaleString('fr-FR')} kcal</p>
             </div>
-            <p className={`mt-1 text-[11px] font-semibold tabular-nums ${isOverCalorieGoal ? 'text-amber-700' : 'text-emerald-700'}`}>
-              {isOverCalorieGoal ? `+${Math.abs(summary.remainingCalories)} kcal` : `${summary.remainingCalories} kcal restantes`}
-            </p>
+            <div className="relative h-[70px] w-[70px] shrink-0">
+              <svg className="-rotate-90" width="70" height="70" viewBox="0 0 70 70" aria-hidden="true">
+                <circle cx="35" cy="35" r={radius} fill="none" stroke="#edf1e9" strokeWidth="6" />
+                <circle cx="35" cy="35" r={radius} fill="none" stroke={overGoal ? '#d18b3b' : '#43855a'} strokeWidth="6" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashOffset} />
+              </svg>
+              <span className="absolute inset-0 flex items-center justify-center font-mono-num text-[11px] font-bold text-[#314638]">{Math.round(summary.calorieProgressPct)}%</span>
+            </div>
           </div>
-          <div className="relative flex h-[58px] w-[58px] shrink-0 items-center justify-center sm:h-[66px] sm:w-[66px]">
-            <svg className="-rotate-90" width="100%" height="100%" viewBox="0 0 66 66" aria-hidden="true">
-              <circle cx="33" cy="33" r={radius} fill="none" stroke="#edf2ee" strokeWidth="6" />
-              <circle cx="33" cy="33" r={radius} fill="none" stroke={isOverCalorieGoal ? '#d97706' : '#24784b'} strokeWidth="6" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashOffset} />
-            </svg>
-            <span className="absolute font-mono-num text-[11px] font-bold text-slate-800">{summary.calorieProgressPct}%</span>
-          </div>
+          <p className={`mt-2 text-[10px] font-bold ${overGoal ? 'text-amber-700' : 'text-[#43815a]'}`}>
+            {overGoal ? `+${Math.abs(summary.remainingCalories).toLocaleString('fr-FR')} kcal au-dessus` : `${summary.remainingCalories.toLocaleString('fr-FR')} kcal restantes`}
+          </p>
         </article>
 
-        <article className="surface-card flex min-h-[138px] flex-col justify-between p-3.5 sm:min-h-[154px] sm:p-5">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-700"><Droplets className="h-3.5 w-3.5" /></span>
+        <article className="surface-card flex min-h-[168px] flex-col justify-between p-4 sm:min-h-[182px] sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[#66766a]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#e6f3fb] text-[#347ca4]"><Droplets className="h-4 w-4" /></span>
               Hydratation
             </div>
-            <div className="mt-2 flex flex-wrap items-baseline gap-1">
-              <span data-testid="daily-total-hydration" className="font-mono-num text-[23px] font-bold tracking-tight text-slate-900 sm:text-[27px]">{summary.totalDrinkVolumeMl}</span>
-              <span className="text-[10px] text-slate-400">ml · {drinkLiters} L</span>
-            </div>
+            <span className="text-[9px] font-bold uppercase tracking-wide text-[#9aa49a]">EAU & BOISSONS</span>
           </div>
           <div className="mt-3">
-            <div className="h-2 overflow-hidden rounded-full bg-sky-50">
-              <div className="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-300" style={{ width: `${summary.hydrationProgressPct}%` }} />
+            <p data-testid="daily-total-hydration" className="font-mono-num text-[25px] font-bold tracking-[-.05em] text-[#1b2e21] sm:text-[30px]">{summary.totalDrinkVolumeMl.toLocaleString('fr-FR')} <span className="text-xs font-semibold tracking-normal text-[#8a968b]">ml</span></p>
+            <p className="mt-1 text-[10px] text-[#8a968b]">{drinkLiters} L enregistrés · objectif {hydrationGoalLiters} L</p>
+          </div>
+          <div className="mt-4">
+            <div className="h-2 overflow-hidden rounded-full bg-[#eaf2f6]">
+              <div className="h-full rounded-full bg-gradient-to-r from-[#4c9ac1] to-[#7bc4d8] transition-all duration-500" style={{ width: `${hydrationProgress}%` }} />
             </div>
-            <p className="mt-1.5 text-[10px] font-medium text-slate-500">Objectif {hydrationGoalLiters} L · {summary.hydrationProgressPct}%</p>
+            <p className="mt-2 text-[10px] font-bold text-[#477e9a]">{summary.hydrationProgressPct}% de votre repère hydrique</p>
           </div>
         </article>
 
-        <article className="surface-card flex min-h-[138px] flex-col justify-between p-3.5 sm:min-h-[154px] sm:p-5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-50 text-orange-700"><Utensils className="h-3.5 w-3.5" /></span>
-            Répartition
+        <article className="surface-card flex min-h-[168px] flex-col justify-between p-4 sm:min-h-[182px] sm:p-5">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-[#66766a]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#fff1e8] text-[#c36f3c]"><Utensils className="h-4 w-4" /></span>
+            Répartition des apports
           </div>
-          <div className="mt-2 space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-500">Aliments</span>
-              <span className="font-mono-num font-bold text-slate-800">{summary.foodCalories} kcal</span>
+          <div className="mt-4 space-y-3">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
+                <span className="font-semibold text-[#879187]">Aliments</span>
+                <span className="font-mono-num font-bold text-[#33483a]">{summary.foodCalories.toLocaleString('fr-FR')} kcal</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-[#f5ede4]"><div className="h-full rounded-full bg-[#d99554]" style={{ width: `${foodShare}%` }} /></div>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-orange-50">
-              <div className="h-full rounded-full bg-orange-400" style={{ width: `${summary.totalCalories ? (summary.foodCalories / summary.totalCalories) * 100 : 0}%` }} />
-            </div>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-500">Boissons</span>
-              <span className="font-mono-num font-bold text-slate-800">{summary.drinkCalories} kcal</span>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
+                <span className="font-semibold text-[#879187]">Boissons</span>
+                <span className="font-mono-num font-bold text-[#33483a]">{summary.drinkCalories.toLocaleString('fr-FR')} kcal</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-[#e8f1f5]"><div className="h-full rounded-full bg-[#6ca9c4]" style={{ width: `${drinkShare}%` }} /></div>
             </div>
           </div>
+          <p className="mt-3 text-[10px] text-[#9aa49a]">Calories calculées à partir des entrées.</p>
         </article>
 
-        <article className="surface-card flex min-h-[138px] flex-col justify-between p-3.5 sm:min-h-[154px] sm:p-5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-700"><Scale className="h-3.5 w-3.5" /></span>
-            Quantités
-          </div>
-          <div className="mt-2 space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-500">Aliments</span>
-              <span className="font-mono-num font-bold text-slate-800">{summary.totalFoodWeightG} g</span>
+        <article className="surface-card flex min-h-[168px] flex-col justify-between p-4 sm:min-h-[182px] sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-[#66766a]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf0e7] text-[#637b50]"><Scale className="h-4 w-4" /></span>
+              Activité du journal
             </div>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-500">Prises</span>
-              <span className="font-mono-num font-bold text-slate-800">{summary.entryCount}</span>
-            </div>
-            <p className="text-[10px] text-slate-400">Enregistrées sur cette journée</p>
+            <span className="rounded-full bg-[#f1f5ed] px-2 py-1 text-[9px] font-bold text-[#69816b]">AUJOURD'HUI</span>
           </div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div>
+              <p className="font-mono-num text-[25px] font-bold tracking-[-.05em] text-[#1b2e21] sm:text-[29px]">{summary.entryCount}</p>
+              <p className="mt-1 text-[10px] text-[#8a968b]">prise{summary.entryCount > 1 ? 's' : ''}</p>
+            </div>
+            <div>
+              <p className="font-mono-num text-[25px] font-bold tracking-[-.05em] text-[#1b2e21] sm:text-[29px]">{summary.totalFoodWeightG.toLocaleString('fr-FR')}</p>
+              <p className="mt-1 text-[10px] text-[#8a968b]">grammes d'aliments</p>
+            </div>
+          </div>
+          <p className="mt-3 text-[10px] text-[#9aa49a]">Les quantités enregistrées sur la journée.</p>
         </article>
       </div>
     </section>

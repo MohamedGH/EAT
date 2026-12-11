@@ -32,6 +32,7 @@ export function GoalsAccountView({
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
     setCalorieGoal(String(settings.dailyCalorieGoal));
@@ -115,12 +116,12 @@ export function GoalsAccountView({
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[17px] bg-amber-100 text-amber-800"><Target className="h-5 w-5" /></span>
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-amber-800">Personnalisez votre suivi</p>
-          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Objectifs & compte</h1>
-          <p className="mt-1 text-sm leading-6 text-slate-500">Gérez vos repères quotidiens, votre sauvegarde et vos données.</p>
+          <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#1d3325] sm:text-3xl">Objectifs & compte</h1>
+          <p className="mt-1 text-sm leading-6 text-[#7b887d]">Gérez vos repères quotidiens, votre sauvegarde et vos données.</p>
         </div>
       </header>
 
-      <section className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-slate-950 via-emerald-950 to-emerald-800 p-5 text-white shadow-[0_16px_38px_rgba(20,83,55,.16)] sm:p-6">
+      <section className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#102f22] via-[#174a33] to-[#276647] p-5 text-white shadow-[0_18px_42px_rgba(20,83,55,.17)] sm:p-6">
         <div className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-1 -top-5 h-28 w-28 rounded-full border border-white/10" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -144,7 +145,7 @@ export function GoalsAccountView({
               <LogOut className="h-4 w-4" /> {authBusy ? 'Déconnexion…' : 'Se déconnecter'}
             </button>
           ) : (
-            <button type="button" onClick={() => void handleAuth('in')} disabled={authBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-emerald-950 shadow-sm transition hover:bg-emerald-50 disabled:opacity-50">
+            <button type="button" onClick={() => void handleAuth('in')} disabled={authBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-[#173d2b] shadow-sm transition hover:bg-[#edf4e8] disabled:opacity-50">
               <Cloud className="h-4 w-4" /> {authBusy ? 'Connexion…' : 'Synchroniser avec Google'}
             </button>
           )}
@@ -152,7 +153,7 @@ export function GoalsAccountView({
       </section>
 
       {(errorMsg || statusMsg) && (
-        <div role={errorMsg ? 'alert' : 'status'} className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-semibold leading-5 ${errorMsg ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+        <div role={errorMsg ? 'alert' : 'status'} className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-semibold leading-5 ${errorMsg ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-[#d2e2ca] bg-[#edf4e8] text-[#286444]'}`}>
           {errorMsg ? <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-rose-500" /> : <Check className="mt-0.5 h-4 w-4 shrink-0" />}
           {errorMsg || statusMsg}
         </div>
@@ -163,13 +164,13 @@ export function GoalsAccountView({
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-5 w-5" /></span>
             <div>
-              <h2 className="font-display text-base font-bold text-slate-900">Objectifs quotidiens</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Définissez les repères affichés sur votre tableau de bord.</p>
+              <h2 className="font-display text-base font-bold text-[#1d3325]">Objectifs quotidiens</h2>
+              <p className="mt-0.5 text-xs text-[#7b887d]">Définissez les repères affichés sur votre tableau de bord.</p>
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+            <div className="rounded-2xl border border-[#edf0e8] bg-[#f7f8f3]/70 p-4">
               <label htmlFor="goal-calories" className="field-label">Objectif calorique</label>
               <div className="relative">
                 <input id="goal-calories" type="number" step="1" min="500" max="10000" required value={calorieGoal} onChange={(event) => setCalorieGoal(event.target.value)} className="field-control pr-14 font-mono-num text-lg font-bold" />
@@ -177,7 +178,7 @@ export function GoalsAccountView({
               </div>
               <p className="mt-2 text-[10px] leading-4 text-slate-400">Valeur autorisée : 500 à 10 000 kcal.</p>
             </div>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+            <div className="rounded-2xl border border-[#edf0e8] bg-[#f7f8f3]/70 p-4">
               <label htmlFor="goal-hydration" className="field-label">Objectif d’hydratation</label>
               <div className="relative">
                 <input id="goal-hydration" type="number" step="1" min="250" max="10000" required value={hydrationGoal} onChange={(event) => setHydrationGoal(event.target.value)} className="field-control pr-14 font-mono-num text-lg font-bold" />
@@ -187,12 +188,12 @@ export function GoalsAccountView({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-emerald-50/70 p-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-950"><ShieldCheck className="h-4 w-4 text-emerald-700" /> Vos repères sont personnels</div>
-            <p className="mt-1.5 text-[11px] leading-5 text-emerald-900/70">Ils servent à afficher votre progression dans CarnetCal. Ils ne constituent pas une recommandation nutritionnelle ou médicale.</p>
+          <div className="rounded-2xl bg-[#edf4e8]/70 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#173d2b]"><ShieldCheck className="h-4 w-4 text-[#3d714b]" /> Vos repères sont personnels</div>
+            <p className="mt-1.5 text-[11px] leading-5 text-[#194c31]/70">Ils servent à afficher votre progression dans CarnetCal. Ils ne constituent pas une recommandation nutritionnelle ou médicale.</p>
           </div>
 
-          <button type="submit" disabled={saving || !validGoals} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto">
+          <button type="submit" disabled={saving || !validGoals} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#16482f] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto">
             {saving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {saving ? 'Enregistrement…' : 'Enregistrer mes objectifs'}
           </button>
@@ -200,30 +201,30 @@ export function GoalsAccountView({
 
         <div className="space-y-5 xl:col-span-5">
           <section className="surface-card overflow-hidden">
-            <div className="border-b border-slate-100 px-5 py-4">
+            <div className="border-b border-[#edf0e8] px-5 py-4">
               <div className="flex items-center gap-3">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Cloud className="h-4 w-4" /></span>
                 <div>
-                  <h2 className="font-display text-sm font-bold text-slate-900">Sauvegarde & synchronisation</h2>
-                  <p className="mt-0.5 text-[10px] text-slate-500">{user ? 'Votre compte est connecté.' : 'Vous utilisez le stockage local.'}</p>
+                  <h2 className="font-display text-sm font-bold text-[#1d3325]">Sauvegarde & synchronisation</h2>
+                  <p className="mt-0.5 text-[10px] text-[#7b887d]">{user ? 'Votre compte est connecté.' : 'Vous utilisez le stockage local.'}</p>
                 </div>
               </div>
             </div>
             <div className="space-y-3 p-5">
               {user ? (
                 <>
-                  <div className="rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">Importez les prises enregistrées localement sur cet appareil. Les doublons et les données de démonstration sont ignorés.</div>
+                  <div className="rounded-xl bg-[#f7f8f3] p-3 text-[11px] leading-5 text-[#68766b]">Importez les prises enregistrées localement sur cet appareil. Les doublons et les données de démonstration sont ignorés.</div>
                   <button type="button" onClick={() => void handleImport()} disabled={importing} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-50">
                     {importing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
                     {importing ? 'Import en cours…' : "Importer l'historique local"}
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={() => void handleAuth('in')} disabled={authBusy} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-xs font-bold text-white transition hover:bg-emerald-900 disabled:opacity-50">
+                <button type="button" onClick={() => void handleAuth('in')} disabled={authBusy} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white transition hover:bg-[#16482f] disabled:opacity-50">
                   <Cloud className="h-4 w-4" /> {authBusy ? 'Connexion…' : 'Activer la synchronisation'}
                 </button>
               )}
-              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-[10px] text-slate-400">
+              <div className="flex items-center justify-between border-t border-[#edf0e8] pt-3 text-[10px] text-slate-400">
                 <span className="inline-flex items-center gap-1.5"><Activity className="h-3.5 w-3.5" /> {entries.length} prises chargées</span>
                 <span>{user ? 'Cloud' : 'Sur cet appareil'}</span>
               </div>
@@ -231,32 +232,43 @@ export function GoalsAccountView({
           </section>
 
           <section className="surface-card overflow-hidden">
-            <div className="border-b border-slate-100 px-5 py-4">
+            <div className="border-b border-[#edf0e8] px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><Download className="h-4 w-4" /></span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><Download className="h-4 w-4" /></span>
                 <div>
-                  <h2 className="font-display text-sm font-bold text-slate-900">Exporter vos données</h2>
-                  <p className="mt-0.5 text-[10px] text-slate-500">Téléchargez les entrées actuellement chargées au format CSV.</p>
+                  <h2 className="font-display text-sm font-bold text-[#1d3325]">Exporter vos données</h2>
+                  <p className="mt-0.5 text-[10px] text-[#7b887d]">Téléchargez les entrées actuellement chargées au format CSV.</p>
                 </div>
               </div>
             </div>
             <div className="p-5">
-              <button type="button" onClick={handleDownloadCsv} disabled={entries.length === 0} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-violet-200 hover:bg-violet-50/50 disabled:cursor-not-allowed disabled:opacity-45">
+              <button type="button" onClick={handleDownloadCsv} disabled={entries.length === 0} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#e4eadf] bg-white px-4 text-xs font-bold text-[#536357] transition hover:border-violet-200 hover:bg-[#edf4e8]/50 disabled:cursor-not-allowed disabled:opacity-45">
                 <Download className="h-4 w-4" /> Télécharger l’historique CSV
               </button>
             </div>
           </section>
 
           {!user && (
-            <section className="rounded-2xl border border-slate-200 bg-white/75 p-4">
+            <section className="rounded-2xl border border-[#e4eadf] bg-white/75 p-4">
               <div className="flex items-start gap-2.5">
                 <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-xs font-bold text-slate-800">Données de démonstration</h2>
-                  <p className="mt-1 text-[10px] leading-5 text-slate-500">Réinitialisez le journal local et les exemples. Cette opération remplace les données locales actuelles.</p>
-                  <button type="button" onClick={() => { if (window.confirm('Réinitialiser les données de démonstration ? Les prises locales actuelles seront remplacées.')) onResetDemo(); }} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[10px] font-bold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700">
-                    <RotateCcw className="h-3.5 w-3.5" /> Réinitialiser les exemples
-                  </button>
+                  <h2 className="text-xs font-bold text-[#263b2d]">Données de démonstration</h2>
+                  <p className="mt-1 text-[10px] leading-5 text-[#7b887d]">Réinitialisez le journal local et les exemples. Cette opération remplace les données locales actuelles.</p>
+                  {confirmReset ? (
+                    <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
+                      <p className="text-[11px] font-bold text-rose-800">Remplacer les données locales par les exemples de démonstration ?</p>
+                      <p className="mt-1 text-[10px] leading-4 text-rose-700/80">Cette action ne peut pas être annulée.</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" onClick={() => setConfirmReset(false)} className="min-h-9 rounded-lg border border-rose-200 bg-white px-3 text-[10px] font-bold text-rose-800 transition hover:bg-rose-100">Annuler</button>
+                        <button type="button" onClick={() => { onResetDemo(); setConfirmReset(false); setStatusMsg('Les données de démonstration ont été réinitialisées.'); setErrorMsg(null); }} className="min-h-9 rounded-lg bg-rose-700 px-3 text-[10px] font-bold text-white transition hover:bg-rose-800">Confirmer la réinitialisation</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmReset(true)} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#e4eadf] bg-white px-3 text-[10px] font-bold text-[#68766b] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700">
+                      <RotateCcw className="h-3.5 w-3.5" /> Réinitialiser les exemples
+                    </button>
+                  )}
                 </div>
               </div>
             </section>

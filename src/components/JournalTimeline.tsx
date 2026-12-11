@@ -59,10 +59,10 @@ export function JournalTimeline({
 
   return (
     <section className="surface-card overflow-hidden">
-      <div className="border-b border-slate-100/90 px-4 py-4 sm:px-5 sm:py-5">
+      <div className="border-b border-[#edf0e8] bg-gradient-to-r from-[#fffefa] to-[#f8faf5] px-4 py-4 sm:px-5 sm:py-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#eaf2e4] text-[#3d714b]">
               <Utensils className="h-[18px] w-[18px]" />
             </span>
             <div>
@@ -71,8 +71,8 @@ export function JournalTimeline({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{dayEntries.length} prise{dayEntries.length > 1 ? 's' : ''}</span>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800">{totalCalories.toLocaleString('fr-FR')} kcal</span>
+            <span className="rounded-full bg-[#f0f3ec] px-2.5 py-1 text-[10px] font-bold text-[#627064]">{dayEntries.length} prise{dayEntries.length > 1 ? 's' : ''}</span>
+            <span className="rounded-full bg-[#edf4e8] px-2.5 py-1 text-[10px] font-bold text-[#3d714b]">{totalCalories.toLocaleString('fr-FR')} kcal</span>
           </div>
         </div>
 
@@ -93,7 +93,7 @@ export function JournalTimeline({
               </button>
             )}
           </div>
-          <div className="flex items-center gap-1 rounded-xl bg-slate-100/80 p-1" role="group" aria-label="Filtrer par type">
+          <div className="flex items-center gap-1 rounded-xl bg-[#f1f3ed] p-1" role="group" aria-label="Filtrer par type">
             {([
               { id: 'all', label: 'Tout', count: dayEntries.length },
               { id: 'food', label: 'Aliments', count: foodCount },
@@ -107,7 +107,7 @@ export function JournalTimeline({
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-[11px] font-bold transition-all ${categoryFilter === filter.id ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
               >
                 {filter.label}
-                <span className={`rounded-md px-1.5 py-0.5 text-[9px] ${categoryFilter === filter.id ? 'bg-emerald-50 text-emerald-800' : 'bg-white/70 text-slate-400'}`}>{filter.count}</span>
+                <span className={`rounded-md px-1.5 py-0.5 text-[9px] ${categoryFilter === filter.id ? 'bg-[#eaf2e4] text-[#3d714b]' : 'bg-white/70 text-slate-400'}`}>{filter.count}</span>
               </button>
             ))}
           </div>
@@ -116,7 +116,7 @@ export function JournalTimeline({
 
       {filteredEntries.length === 0 ? (
         <div className="px-6 py-12 text-center sm:px-10">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[20px] bg-emerald-50 text-emerald-800">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[20px] bg-[#eaf2e4] text-[#3d714b]">
             {dayEntries.length === 0 ? <Apple className="h-6 w-6" /> : <SlidersHorizontal className="h-6 w-6" />}
           </span>
           <h3 className="mt-4 font-display text-base font-bold text-slate-900">
@@ -138,7 +138,7 @@ export function JournalTimeline({
           )}
         </div>
       ) : (
-        <div className="divide-y divide-slate-100/90">
+        <div className="divide-y divide-[#edf0e8]">
           {MOMENT_ORDER.map((moment) => {
             const list = groupedByMoment[moment];
             if (!list.length) return null;
@@ -146,8 +146,8 @@ export function JournalTimeline({
             const Icon = meta.icon;
             const momentCalories = list.reduce((sum, entry) => sum + entry.totalCalories, 0);
             return (
-              <section key={moment} aria-label={MEAL_MOMENT_LABELS[moment]} className="px-4 py-4 sm:px-5">
-                <div className="mb-2.5 flex items-center justify-between gap-3">
+              <section key={moment} aria-label={MEAL_MOMENT_LABELS[moment]} className="px-4 py-4 sm:px-5 sm:py-5">
+                <div className="mb-3 flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${meta.tone}`}>
                       <Icon className="h-[17px] w-[17px]" />
@@ -160,18 +160,18 @@ export function JournalTimeline({
                   <span className="shrink-0 rounded-lg bg-slate-50 px-2.5 py-1 font-mono-num text-[11px] font-bold text-slate-600">{momentCalories.toLocaleString('fr-FR')} kcal</span>
                 </div>
 
-                <ul className="space-y-1">
+                <ul className="space-y-2">
                   {list.map((entry) => {
                     const isDrink = entry.category === 'drink';
                     const ItemIcon = isDrink ? Coffee : Apple;
                     const unit = formatWeightUnit(entry.category);
                     return (
-                      <li key={entry.id} data-testid="journal-entry-row" className="group flex items-center gap-3 rounded-2xl border border-transparent px-2.5 py-3 transition hover:border-slate-100 hover:bg-slate-50/80 sm:px-3">
-                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-800'}`}>
+                      <li key={entry.id} data-testid="journal-entry-row" className="group flex items-center gap-3 rounded-2xl border border-[#edf0e9] bg-[#fbfcf8] px-3 py-3 transition duration-200 hover:border-[#d8e5d1] hover:bg-[#f5f8f1] sm:px-3.5">
+                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${isDrink ? 'bg-[#e7f2f7] text-[#477f9b]' : 'bg-[#eaf2e4] text-[#3d714b]'}`}>
                           <ItemIcon className="h-[18px] w-[18px]" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-bold text-slate-800">{entry.name}</p>
+                          <p className="truncate text-[13px] font-bold text-[#263b2d]">{entry.name}</p>
                           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500">
                             <span className="font-mono-num">{entry.timeStr}</span>
                             <span className="text-slate-300">·</span>

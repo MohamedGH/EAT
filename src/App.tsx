@@ -7,6 +7,7 @@ import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
+import { DashboardHero } from './components/DashboardHero';
 import { DailySummaryBar } from './components/DailySummaryBar';
 import { JournalTimeline } from './components/JournalTimeline';
 const EntryComposer = lazy(() => import('./components/EntryComposer').then((module) => ({ default: module.EntryComposer })));
@@ -132,6 +133,12 @@ export default function App() {
 
         {activeTab === 'journal' && (
           <div className="space-y-7">
+            <DashboardHero
+              summary={daySummary}
+              settings={settings}
+              onOpenAdd={handleOpenQuickAdd}
+              onOpenTrends={() => setActiveTab('trends')}
+            />
             <DateStrip selectedDate={selectedDate} todayKey={todayKey} onSelectDate={setSelectedDate} />
             <DailySummaryBar summary={daySummary} settings={settings} />
 
@@ -171,22 +178,25 @@ export default function App() {
               </div>
 
               <aside className="space-y-4 lg:col-span-4">
-                <section className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-800 p-5 text-white shadow-[0_16px_38px_rgba(20,83,55,.18)] sm:p-6">
-                  <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full border border-white/10" />
-                  <div className="pointer-events-none absolute -right-2 -top-2 h-24 w-24 rounded-full border border-white/10" />
+                <section className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
+                  <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full border border-[#cbdcc3]/60" />
+                  <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-[#cbdcc3]/50" />
                   <div className="relative">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-emerald-50">
-                      <Sparkles className="h-3 w-3" /> CarnetCal au quotidien
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d7e5d0] bg-white/70 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.14em] text-[#49734e]">
+                      <Sparkles className="h-3 w-3" /> Votre rituel de suivi
                     </span>
-                    <h2 className="mt-4 max-w-xs font-display text-xl font-bold leading-tight sm:text-2xl">Un petit geste, un meilleur suivi.</h2>
-                    <p className="mt-2 max-w-sm text-sm leading-6 text-emerald-50/80">Enregistrez vos repas et vos boissons au fil de la journée. Les quantités et les calories se calculent automatiquement.</p>
-                    <button
-                      type="button"
-                      onClick={handleOpenQuickAdd}
-                      className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-emerald-900 shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:w-auto"
-                    >
-                      <Plus className="h-4 w-4" /> Ajouter une prise
-                    </button>
+                    <h2 className="mt-4 max-w-xs font-display text-xl font-bold leading-tight tracking-[-.03em] text-[#1b3d29]">La régularité vaut mieux que la perfection.</h2>
+                    <p className="mt-2 text-xs leading-5 text-[#657867]">Ajoutez vos repas et vos boissons au moment où vous y pensez. Votre journal devient plus facile à relire et vos estimations plus représentatives.</p>
+                    <div className="mt-5 grid grid-cols-2 gap-2">
+                      <div className="rounded-2xl border border-white/80 bg-white/75 p-3">
+                        <span className="block font-mono-num text-lg font-bold text-[#2c6c47]">01</span>
+                        <span className="mt-1 block text-[10px] font-semibold leading-4 text-[#718074]">Notez une prise</span>
+                      </div>
+                      <div className="rounded-2xl border border-white/80 bg-white/75 p-3">
+                        <span className="block font-mono-num text-lg font-bold text-[#2c6c47]">02</span>
+                        <span className="mt-1 block text-[10px] font-semibold leading-4 text-[#718074]">Observez vos repères</span>
+                      </div>
+                    </div>
                   </div>
                 </section>
 

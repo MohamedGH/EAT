@@ -19,14 +19,14 @@ export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripPro
   const isToday = selectedDate === todayKey;
 
   return (
-    <section className="flex flex-col gap-4 rounded-[26px] border border-emerald-950/[.06] bg-white/80 p-4 shadow-[0_8px_28px_rgba(31,68,44,.045)] sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <section className="flex flex-col gap-4 rounded-[26px] border border-[#e4eadf] bg-[#fffefa]/95 p-4 shadow-[0_8px_28px_rgba(31,68,44,.045)] sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800">
+        <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#edf4e8] text-[#3d714b]">
           <CalendarDays className="h-5 w-5" />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 sm:text-[25px]">
+            <h1 className="font-display text-xl font-bold tracking-tight text-[#1d3325] sm:text-[25px]">
               {formatFullFrenchDate(selectedDate, todayKey)}
             </h1>
             {isToday && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-emerald-800">Jour actuel</span>}
@@ -40,7 +40,7 @@ export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripPro
           type="button"
           onClick={() => moveWeek(-1)}
           aria-label="Afficher les dates précédentes"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e5eadf] bg-[#fffefa] text-[#758176] transition-colors hover:border-[#cbdcc3] hover:bg-[#f1f6ec] hover:text-[#286444]"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -57,8 +57,8 @@ export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripPro
                 aria-label={`${weekday} ${dayNum}`}
                 className={`flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center rounded-[13px] px-1.5 transition-all sm:min-w-[44px] sm:flex-initial sm:px-2.5 ${
                   isSelected
-                    ? 'bg-emerald-800 text-white shadow-[0_5px_14px_rgba(29,99,61,.2)]'
-                    : 'border border-slate-100 bg-slate-50/80 text-slate-500 hover:border-emerald-100 hover:bg-emerald-50 hover:text-emerald-900'
+                    ? 'bg-[#1d5b3b] text-white shadow-[0_7px_16px_rgba(29,91,59,.2)]'
+                    : 'border border-[#edf0e9] bg-[#f7f8f3] text-[#79857b] hover:border-[#d7e5d0] hover:bg-[#eef5e9] hover:text-[#245b3b]'
                 }`}
               >
                 <span className="text-[10px] font-semibold uppercase leading-tight opacity-80">{weekday}</span>
@@ -72,11 +72,11 @@ export function DateStrip({ selectedDate, todayKey, onSelectDate }: DateStripPro
           onClick={() => moveWeek(1)}
           disabled={selectedDate >= todayKey}
           aria-label="Afficher les dates suivantes"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e5eadf] bg-[#fffefa] text-[#758176] transition-colors hover:border-[#cbdcc3] hover:bg-[#f1f6ec] hover:text-[#286444] disabled:cursor-not-allowed disabled:opacity-30"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
-        <label className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800">
+        <label className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-[#cbdcc3] hover:bg-[#f1f6ec] hover:text-[#286444]">
           <CalendarDays className="h-4 w-4 pointer-events-none" />
           <span className="sr-only">Choisir une date</span>
           <input
