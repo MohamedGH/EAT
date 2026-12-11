@@ -202,7 +202,25 @@ async function testDesktop(browser) {
     const saveButton = quickAddDialog.getByRole('button', { name: 'Ajouter à mon journal' });
     await saveButton.waitFor({ state: 'visible' });
     await saveButton.click();
-    await quickAddDialog.waitFor({ state: 'hidden' });
+    try {
+      await quickAddDialog.waitFor({ state: 'hidden', timeout: 8000 });
+    } catch {
+      const diagnostics = await quickAddDialog.evaluate((element) => {
+        const value = (selector) => element.querySelector(selector)?.value ?? null;
+        return {
+          alert: element.querySelector('[role="alert"]')?.textContent?.trim() ?? null,
+          name: value('#entry-name-modal'),
+          quantity: value('#entry-qty-modal'),
+          unit: value('#entry-unit-modal'),
+          unitWeight: value('#entry-unit-weight-modal'),
+          caloriesPer100: value('#entry-kcal100-modal'),
+          date: value('#entry-date-modal'),
+          time: value('#entry-time-modal'),
+          submitDisabled: element.querySelector('button[type="submit"]')?.disabled ?? null,
+        };
+      });
+      throw new Error(`The catalogue entry was not saved: ${JSON.stringify(diagnostics)}`);
+    }
     await page.locator('[data-testid="journal-entry-row"]').filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Journal desktop après ajout');
 
