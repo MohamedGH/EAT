@@ -396,6 +396,15 @@ async function testDesktop(browser) {
       throw new Error(`The catalogue entry was not saved: ${JSON.stringify(diagnostics)}`);
     }
     await page.locator('[data-testid="journal-entry-row"]').filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
+    await nav.getByRole('button', { name: 'Journal' }).click();
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
+    const quickSuggestions = page.locator('[data-testid="quick-add-suggestion"]');
+    await page.getByRole('button', { name: 'Récents', exact: true }).click();
+    assert.equal(await page.getByRole('button', { name: 'Récents', exact: true }).getAttribute('aria-pressed'), 'true');
+    await quickSuggestions.filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Fréquents', exact: true }).click();
+    await quickSuggestions.filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
+    assert.ok(await quickSuggestions.count() > 0, 'Personalized quick-add suggestions should be available.');
     await assertNoHorizontalOverflow(page, 'Journal desktop après ajout');
 
     assert.deepEqual(pageErrors, [], 'The desktop flow should not trigger uncaught JavaScript errors.');
