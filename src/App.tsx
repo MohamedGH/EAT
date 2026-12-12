@@ -133,6 +133,8 @@ export default function App() {
   const [editingEntry, setEditingEntry] = useState<IntakeEntry | null>(null);
   const [prefillItem, setPrefillItem] = useState<CatalogItem | null>(null);
   const [prefillQuantity, setPrefillQuantity] = useState(1);
+  const [prefillWeightMode, setPrefillWeightMode] = useState<WeightMode>('auto');
+  const [prefillManualWeight, setPrefillManualWeight] = useState(100);
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const {
@@ -195,6 +197,8 @@ export default function App() {
     setEditingEntry(null);
     setPrefillItem(null);
     setPrefillQuantity(1);
+    setPrefillWeightMode('auto');
+    setPrefillManualWeight(100);
     setModalOpen(true);
   };
 
@@ -207,13 +211,15 @@ export default function App() {
     setModalOpen(true);
   };
 
-  const handleQuickAddFromCatalog = (item: CatalogItem, trigger?: HTMLElement, initialQuantity = 1) => {
+  const handleQuickAddFromCatalog = (item: CatalogItem, trigger?: HTMLElement, initialQuantity = 1, initialWeightMode: WeightMode = 'auto', initialManualWeight = 100) => {
     modalReturnFocusRef.current = trigger ?? (
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     );
     setEditingEntry(null);
     setPrefillItem(item);
     setPrefillQuantity(initialQuantity);
+    setPrefillWeightMode(initialWeightMode);
+    setPrefillManualWeight(initialManualWeight);
     setActiveTab('journal');
     setModalOpen(true);
   };
@@ -361,7 +367,7 @@ export default function App() {
                         key={item.id}
                         type="button"
                         data-testid="quick-add-suggestion"
-                        onClick={() => handleQuickAddFromCatalog(item, undefined, item.suggestedQuantity)}
+                        onClick={() => handleQuickAddFromCatalog(item, undefined, item.suggestedQuantity, item.weightMode, item.manualWeight)}
                         aria-label={`Ajouter ${item.name} au journal`}
                         className="group min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/70"
                       >
@@ -465,12 +471,16 @@ export default function App() {
               setEditingEntry(null);
               setPrefillItem(null);
               setPrefillQuantity(1);
+              setPrefillWeightMode('auto');
+              setPrefillManualWeight(100);
             }}
             catalog={fullCatalog}
             defaultDateKey={selectedDate}
             editingEntry={editingEntry}
             prefillItem={prefillItem}
             prefillQuantity={prefillQuantity}
+            prefillWeightMode={prefillWeightMode}
+            prefillManualWeight={prefillManualWeight}
             returnFocusTarget={modalReturnFocusRef.current}
             onSubmit={handleSubmitEntry}
           />
