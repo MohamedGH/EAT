@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
 import type { CatalogItem, IntakeEntry, MealMoment, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
-import { formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
+import { formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, getSuggestionFeedbackId, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
@@ -166,6 +166,8 @@ export default function App() {
     customItems,
     settings,
     addEntry,
+    suggestionFeedback,
+    setSuggestionFeedback,
     updateEntry,
     deleteEntry,
     addCustomItem,
@@ -196,6 +198,26 @@ export default function App() {
     () => getQuickAddSuggestions(entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate),
     [entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate]
   );
+  const relevantFeedbackCount = suggestionFeedback.filter((item) => item.vote === 'relevant').length;
+  const irrelevantFeedbackCount = suggestionFeedback.filter((item) => item.vote === 'irrelevant').length;
+  const totalFeedbackCount = relevantFeedbackCount + irrelevantFeedbackCount;
+  const relevanceRate = totalFeedbackCount > 0
+    ? Math.round((relevantFeedbackCount / totalFeedbackCount) * 100)
+    : null;
+
+  const handleSuggestionFeedback = (item: (typeof quickItems)[number], vote: 'relevant' | 'irrelevant') => {
+    void setSuggestionFeedback({
+      id: getSuggestionFeedbackId(item.id.replace(/^history_/, ''), quickAddMoment, selectedDate),
+      itemKey: item.id.replace(/^history_/, ''),
+      itemName: item.name,
+      category: item.category,
+      mealMoment: quickAddMoment,
+      referenceDateKey: selectedDate,
+      predictionScore: item.predictionScore,
+      predictionLevel: item.predictionLevel,
+      vote,
+    });
+  };
 
   if (!authReady) {
     return (
@@ -431,41 +453,60 @@ export default function App() {
                           : 'Aucune prise personnelle avant cette date : les suggestions de départ vous aident à commencer.'}
                     </p>
                   </div>
+                  {totalFeedbackCount > 0 && (
+                    <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-[10px] leading-4 text-slate-600" data-testid="suggestion-feedback-summary">
+                      {totalFeedbackCount} avis enregistrés · {relevanceRate}% des suggestions jugées pertinentes ({relevantFeedbackCount} oui, {irrelevantFeedbackCount} non).
+                    </p>
+                  )}
                   <div className="mt-4 grid grid-cols-2 gap-2">
-                    {quickItems.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        data-testid="quick-add-suggestion"
-                        onClick={() => handleQuickAddFromCatalog(item, undefined, item.suggestedQuantity, item.weightMode, item.manualWeight, quickAddMoment)}
-                        aria-label={`Ajouter ${item.name} au journal`}
-                        className="group min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/70"
-                      >
-                        <span className={`mb-2 flex h-8 w-8 items-center justify-center rounded-xl ${item.category === 'drink' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-800'}`}>
-                          {item.category === 'drink' ? <Droplets className="h-4 w-4" /> : <Flame className="h-4 w-4" />}
-                        </span>
-                        <span className="block truncate text-xs font-bold text-slate-800">{item.name}</span>
-                        <span data-ux-display="detailed" className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
-                        <span className="mt-1 block truncate text-[9px] font-semibold text-emerald-800/80">
-                          {item.historyScope === 'starter'
-                            ? 'Suggestion de départ'
-                            : item.recentDays > 0
-                              ? `${item.recentDays} j / 42 · ${item.usageCount} prise(s)`
-                              : `${item.activeDays} j d’historique · ${item.usageCount} prise(s)`}
-                          {item.historyScope === 'meal' && item.weekdayDays > 1
-                            ? ` · ${item.weekdayDays} fois le ${formatWeekday(selectedDate)}`
-                            : ''}
-                        </span>
-                        <span
-                          data-testid="quick-add-prediction"
-                          className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold ${item.predictionLevel === 'strong' ? 'bg-emerald-100 text-emerald-800' : item.predictionLevel === 'moderate' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'}`}
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          {item.predictionLevel === 'strong' ? 'Signal fort' : item.predictionLevel === 'moderate' ? 'Signal modéré' : 'À confirmer'} · {item.predictionScore}/100
-                        </span>
-                        <span className="mt-1 block text-[9px] leading-4 text-slate-500">{item.predictionReason}</span>
-                      </button>
-                    ))}
+                    {quickItems.map((item) => {
+                      const feedbackId = getSuggestionFeedbackId(item.id.replace(/^history_/, ''), quickAddMoment, selectedDate);
+                      const feedback = suggestionFeedback.find((vote) => vote.id === feedbackId);
+                      return (
+                        <div key={item.id} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
+                          <button
+                            type="button"
+                            data-testid="quick-add-suggestion"
+                            onClick={() => handleQuickAddFromCatalog(item, undefined, item.suggestedQuantity, item.weightMode, item.manualWeight, quickAddMoment)}
+                            aria-label={`Ajouter ${item.name} au journal`}
+                            className="group block w-full min-w-0 text-left"
+                          >
+                            <span className={`mb-2 flex h-8 w-8 items-center justify-center rounded-xl ${item.category === 'drink' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-800'}`}>
+                              {item.category === 'drink' ? <Droplets className="h-4 w-4" /> : <Flame className="h-4 w-4" />}
+                            </span>
+                            <span className="block truncate text-xs font-bold text-slate-800">{item.name}</span>
+                            <span data-ux-display="detailed" className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
+                            <span className="mt-1 block truncate text-[9px] font-semibold text-emerald-800/80">
+                              {item.historyScope === 'starter'
+                                ? 'Suggestion de départ'
+                                : item.recentDays > 0
+                                  ? `${item.recentDays} j / 42 · ${item.usageCount} prise(s)`
+                                  : `${item.activeDays} j d’historique · ${item.usageCount} prise(s)`}
+                              {item.historyScope === 'meal' && item.weekdayDays > 1
+                                ? ` · ${item.weekdayDays} fois le ${formatWeekday(selectedDate)}`
+                                : ''}
+                            </span>
+                            <span
+                              data-testid="quick-add-prediction"
+                              className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold ${item.predictionLevel === 'strong' ? 'bg-emerald-100 text-emerald-800' : item.predictionLevel === 'moderate' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'}`}
+                            >
+                              <Sparkles className="h-3 w-3" />
+                              {item.predictionLevel === 'strong' ? 'Signal fort' : item.predictionLevel === 'moderate' ? 'Signal modéré' : 'À confirmer'} · {item.predictionScore}/100
+                            </span>
+                            <span className="mt-1 block text-[9px] leading-4 text-slate-500">{item.predictionReason}</span>
+                          </button>
+                          {item.historyScope !== 'starter' && (
+                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/80 pt-2">
+                              <span className="text-[9px] text-slate-500">{feedback ? 'Votre avis :' : 'Cette suggestion vous convient ?'}</span>
+                              <div className="flex items-center gap-1">
+                                <button type="button" data-testid="suggestion-feedback-relevant" aria-label={`Suggestion ${item.name} pertinente`} aria-pressed={feedback?.vote === 'relevant'} onClick={() => handleSuggestionFeedback(item, 'relevant')} className={`flex min-h-8 min-w-8 items-center justify-center rounded-lg transition ${feedback?.vote === 'relevant' ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-slate-500 hover:bg-emerald-50 hover:text-emerald-800'}`}><ThumbsUp className="h-3.5 w-3.5" /></button>
+                                <button type="button" data-testid="suggestion-feedback-irrelevant" aria-label={`Suggestion ${item.name} non pertinente`} aria-pressed={feedback?.vote === 'irrelevant'} onClick={() => handleSuggestionFeedback(item, 'irrelevant')} className={`flex min-h-8 min-w-8 items-center justify-center rounded-lg transition ${feedback?.vote === 'irrelevant' ? 'bg-rose-100 text-rose-800' : 'bg-white text-slate-500 hover:bg-rose-50 hover:text-rose-800'}`}><ThumbsDown className="h-3.5 w-3.5" /></button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
                 )}
