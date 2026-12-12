@@ -274,3 +274,40 @@ test('meal moment boundaries follow the day schedule', () => {
     ['breakfast', 'breakfast', 'lunch', 'lunch', 'snack', 'snack', 'dinner', 'dinner'],
   );
 });
+
+
+test('quick-add ranks recent habits for the selected weekday and excludes future or stale entries', () => {
+  const makeEntry = (id: string, name: string, dateKey: string, timeStr: string, mealMoment: 'breakfast' | 'lunch' = 'breakfast') => ({
+    id, name, category: 'food' as const, mealMoment, dateKey, timeStr,
+    quantity: 1, unitLabel: 'portion', unitWeight: 100, weightMode: 'auto' as const,
+    totalWeight: 100, kcalPer100: 100, totalCalories: 100,
+  });
+  const entries = [
+    makeEntry('oats-1', 'Flocons d’avoine', '2026-11-28', '08:00'),
+    makeEntry('oats-2', 'Flocons d’avoine', '2026-12-05', '08:00'),
+    makeEntry('oats-3', 'Flocons d’avoine', '2026-12-12', '08:00'),
+    makeEntry('bread-1', 'Pain complet', '2026-12-10', '08:00'),
+    makeEntry('bread-2', 'Pain complet', '2026-12-11', '08:00'),
+    makeEntry('bread-3', 'Pain complet', '2026-12-12', '08:00'),
+    makeEntry('bread-4', 'Pain complet', '2026-12-12', '08:05'),
+    makeEntry('lunch-1', 'Soupe maison', '2026-12-12', '12:00', 'lunch'),
+    makeEntry('future-1', 'Céréales futures', '2026-12-13', '08:00'),
+    makeEntry('stale-1', 'Ancien biscuit', '2026-10-31', '08:00'),
+  ];
+
+  const suggestions = getQuickAddSuggestions(entries, [], 'frequent', 'breakfast', '2026-12-12');
+  assert.equal(suggestions[0].name, 'Flocons d’avoine',
+    'A repeated Saturday habit should rank above entries concentrated on one day.');
+  assert.equal(suggestions[0].recentDays, 3);
+  assert.equal(suggestions[0].weekdayDays, 3);
+  assert.equal(suggestions[1].recentDays, 3);
+  assert.ok(suggestions.every((item) => item.historyScope === 'meal'));
+  assert.ok(suggestions.every((item) => item.name !== 'Céréales futures'));
+  assert.ok(suggestions.every((item) => item.name !== 'Ancien biscuit'));
+
+  const historical = getQuickAddSuggestions(entries, [], 'recent', 'breakfast', '2026-12-10');
+  assert.ok(historical.every((item) => item.lastUsedDateKey <= '2026-12-10'),
+    'A historical journal date must not include entries recorded later.');
+  assert.ok(historical.every((item) => item.name !== 'Céréales futures'));
+  assert.equal(historical[0].name, 'Pain complet');
+});
