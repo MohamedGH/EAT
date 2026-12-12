@@ -29,6 +29,7 @@ import {
   signOutAccount,
 } from '../lib/firebase';
 import type { CatalogItem, IntakeEntry, UserSettings } from '../types/nutrition';
+import type { SuggestionFeedback } from '../utils/nutrition';
 import {
   createDeterministicSeedEntries,
   DEFAULT_SETTINGS,
@@ -41,6 +42,7 @@ import {
 const STORAGE_ENTRIES_KEY = 'carnetcal_entries_v1';
 const STORAGE_CUSTOM_ITEMS_KEY = 'carnetcal_custom_items_v1';
 const STORAGE_SETTINGS_KEY = 'carnetcal_settings_v1';
+const STORAGE_SUGGESTION_FEEDBACK_KEY = 'carnetcal_suggestion_feedback_v1';
 const STORAGE_SEEDED_KEY = 'carnetcal_seeded_v1';
 const PAGE_SIZE = 300;
 const IMPORT_BATCH_SIZE = 100;
@@ -174,6 +176,9 @@ export function useNutritionStore() {
   const [settings, setSettings] = useState<UserSettings>(() =>
     readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS)
   );
+  const [suggestionFeedback, setSuggestionFeedbackState] = useState<SuggestionFeedback[]>(() =>
+    readLocalJson<SuggestionFeedback[]>(STORAGE_SUGGESTION_FEEDBACK_KEY, [])
+  );
 
   const lastVisibleEntryRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
 
@@ -216,6 +221,12 @@ export function useNutritionStore() {
     if (!authReady || user) return;
     writeLocalJson(STORAGE_SETTINGS_KEY, settings);
   }, [authReady, user, settings]);
+
+  // Keep feedback local while signed out; authenticated feedback is synchronized per account.
+  useEffect(() => {
+    if (!authReady || user) return;
+    writeLocalJson(STORAGE_SUGGESTION_FEEDBACK_KEY, suggestionFeedback);
+  }, [authReady, user, suggestionFeedback]);
 
   // Subscribe to the newest page; older pages are loaded explicitly on demand.
   useEffect(() => {
@@ -279,6 +290,29 @@ export function useNutritionStore() {
       }
     );
 
+    const feedbackPath = `users/${uid}/suggestionFeedback`;
+    const unsubFeedback = onSnapshot(
+      query(collection(db, feedbackPath), where('userId', '==', uid)),
+      (snapshot) => {
+        const loaded: SuggestionFeedback[] = snapshot.docs.map((item) => {
+          const data = item.data();
+          return {
+            id: item.id,
+            itemKey: String(data.itemKey),
+            itemName: String(data.itemName),
+            category: data.category === 'drink' ? 'drink' : 'food',
+            mealMoment: data.mealMoment as SuggestionFeedback['mealMoment'],
+            referenceDateKey: String(data.referenceDateKey),
+            predictionScore: Number(data.predictionScore),
+            predictionLevel: data.predictionLevel as SuggestionFeedback['predictionLevel'],
+            vote: data.vote as SuggestionFeedback['vote'],
+          };
+        });
+        setSuggestionFeedbackState(loaded);
+      },
+      (error) => reportFirestoreError(error, OperationType.LIST, feedbackPath)
+    );
+
     const itemsPath = `users/${uid}/customItems`;
     const itemsQuery = query(
       collection(db, itemsPath),
@@ -308,6 +342,7 @@ export function useNutritionStore() {
     return () => {
       unsubEntries();
       unsubItems();
+      unsubFeedback();
     };
   }, [authReady, user, reportFirestoreError]);
 
@@ -504,6 +539,53 @@ export function useNutritionStore() {
     [user, reportFirestoreError]
   );
 
+  const setSuggestionFeedback = useCallback(
+    async (feedback: SuggestionFeedback): Promise<string | null> => {
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(feedback.id)
+        || !feedback.itemKey || feedback.itemKey.length > 128
+        || !feedback.itemName.trim() || feedback.itemName.length > 120
+        || !['food', 'drink'].includes(feedback.category)
+        || !['breakfast', 'lunch', 'snack', 'dinner'].includes(feedback.mealMoment)
+        || !/^\\d{4}-\\d{2}-\\d{2}$/.test(feedback.referenceDateKey)
+        || !Number.isFinite(feedback.predictionScore) || feedback.predictionScore < 0 || feedback.predictionScore > 100
+        || !['strong', 'moderate', 'low'].includes(feedback.predictionLevel)
+        || !['relevant', 'irrelevant'].includes(feedback.vote)) {
+        return 'Cet avis de suggestion est invalide.';
+      }
+
+      if (!user) {
+        setSuggestionFeedbackState((previous) => {
+          const next = [...previous.filter((item) => item.id !== feedback.id), feedback];
+          writeLocalJson(STORAGE_SUGGESTION_FEEDBACK_KEY, next);
+          return next;
+        });
+        return null;
+      }
+
+      const path = `users/${user.uid}/suggestionFeedback/${feedback.id}`;
+      try {
+        await setDoc(doc(db, path), {
+          id: feedback.id,
+          userId: user.uid,
+          itemKey: feedback.itemKey,
+          itemName: feedback.itemName.trim(),
+          category: feedback.category,
+          mealMoment: feedback.mealMoment,
+          referenceDateKey: feedback.referenceDateKey,
+          predictionScore: feedback.predictionScore,
+          predictionLevel: feedback.predictionLevel,
+          vote: feedback.vote,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+        return null;
+      } catch (error) {
+        return reportFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    [user, reportFirestoreError]
+  );
+
   const updateSettings = useCallback(
     async (next: UserSettings): Promise<string | null> => {
       setActionError(null);
@@ -695,6 +777,8 @@ export function useNutritionStore() {
     entries: allEntries,
     customItems,
     settings,
+    suggestionFeedback,
+    setSuggestionFeedback,
     loadMoreEntries,
     addEntry,
     updateEntry,
