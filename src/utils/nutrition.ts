@@ -12,6 +12,8 @@ import type {
 export interface QuickAddSuggestion extends CatalogItem {
   usageCount: number;
   suggestedQuantity: number;
+  weightMode: WeightMode;
+  manualWeight: number;
   lastUsedDateKey: string;
   lastUsedTimeStr: string;
 }
@@ -54,6 +56,8 @@ export function getQuickAddSuggestions(
       ...item,
       usageCount: 0,
       suggestedQuantity: 1,
+      weightMode: 'auto',
+      manualWeight: item.defaultWeightPerUnit,
       lastUsedDateKey: '',
       lastUsedTimeStr: '',
     }));
@@ -74,15 +78,15 @@ export function getQuickAddSuggestions(
       name: latest.name,
       category: latest.category,
       unitLabel: latest.unitLabel,
-      defaultWeightPerUnit: latest.weightMode === 'manual' && latest.quantity > 0
-        ? latest.totalWeight / latest.quantity
-        : latest.unitWeight,
+      defaultWeightPerUnit: latest.unitWeight,
       kcalPer100: latest.kcalPer100,
     };
     return {
       ...latestItem,
       usageCount: count,
       suggestedQuantity: latest.quantity,
+      weightMode: latest.weightMode,
+      manualWeight: latest.totalWeight,
       lastUsedDateKey: latest.dateKey,
       lastUsedTimeStr: latest.timeStr,
     };
