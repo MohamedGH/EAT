@@ -359,6 +359,7 @@ async function testDesktop(browser) {
     await quickAddDialog.waitFor({ state: 'visible' });
     const selectedName = await quickAddDialog.locator('#entry-name-modal').inputValue();
     assert.ok(selectedName.length > 0, 'Choosing a catalogue item should prefill the entry name.');
+    await quickAddDialog.locator('#entry-qty-modal').fill('2');
 
     const formValidity = await quickAddDialog.locator('form').evaluate((form) => ({
       valid: form.checkValidity(),
@@ -401,7 +402,15 @@ async function testDesktop(browser) {
     const quickSuggestions = page.locator('[data-testid="quick-add-suggestion"]');
     await page.getByRole('button', { name: 'Récents', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: 'Récents', exact: true }).getAttribute('aria-pressed'), 'true');
-    await quickSuggestions.filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
+    const recentSuggestion = quickSuggestions.filter({ hasText: selectedName }).first();
+    await recentSuggestion.waitFor({ state: 'visible' });
+    await recentSuggestion.click();
+    const reusedEntryDialog = page.getByRole('dialog');
+    await reusedEntryDialog.waitFor({ state: 'visible' });
+    assert.equal(await reusedEntryDialog.locator('#entry-qty-modal').inputValue(), '2',
+      'Quick-add should reuse the quantity from the most recent matching entry.');
+    await page.keyboard.press('Escape');
+    await reusedEntryDialog.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'Fréquents', exact: true }).click();
     await quickSuggestions.filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
     assert.ok(await quickSuggestions.count() > 0, 'Personalized quick-add suggestions should be available.');
