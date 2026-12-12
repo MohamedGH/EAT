@@ -36,6 +36,10 @@ const DEFAULT_UX_DISPLAY_SETTINGS: UXDisplaySettings = {
   trendIndicatorOrder: ['avgCalories', 'avgHydration', 'trackedDays', 'recordedEntries'],
 };
 
+function getFeedbackItemKey(item: { name: string; category: 'food' | 'drink' }): string {
+  return item.category + ':' + item.name.trim().toLocaleLowerCase('fr-FR');
+}
+
 function formatWeekday(dateKey: string): string {
   const [year, month, day] = dateKey.split('-').map(Number);
   return new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(new Date(year, month - 1, day));
@@ -207,8 +211,8 @@ export default function App() {
 
   const handleSuggestionFeedback = (item: (typeof quickItems)[number], vote: 'relevant' | 'irrelevant') => {
     void setSuggestionFeedback({
-      id: getSuggestionFeedbackId(item.id.replace(/^history_/, ''), quickAddMoment, selectedDate),
-      itemKey: item.id.replace(/^history_/, ''),
+      id: getSuggestionFeedbackId(getFeedbackItemKey(item), quickAddMoment, selectedDate),
+      itemKey: getFeedbackItemKey(item),
       itemName: item.name,
       category: item.category,
       mealMoment: quickAddMoment,
