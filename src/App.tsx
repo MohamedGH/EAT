@@ -1,9 +1,9 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
-import { formatFullFrenchDate, formatLocalDateKey, getQuickAddSuggestions, summarizeDay } from './utils/nutrition';
+import type { CatalogItem, IntakeEntry, MealMoment, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
+import { formatFullFrenchDate, formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
@@ -17,6 +17,13 @@ const GoalsAccountView = lazy(() => import('./components/GoalsAccountView').then
 
 const UX_PROFILE_STORAGE_KEY = 'carnetcal_ux_profile_v1';
 const UX_DISPLAY_SETTINGS_STORAGE_KEY = 'carnetcal_ux_display_settings_v1';
+
+const QUICK_ADD_MOMENTS: { value: MealMoment; label: string }[] = [
+  { value: 'breakfast', label: 'Petit-déjeuner' },
+  { value: 'lunch', label: 'Déjeuner' },
+  { value: 'snack', label: 'Collation' },
+  { value: 'dinner', label: 'Dîner' },
+];
 
 const DEFAULT_UX_DISPLAY_SETTINGS: UXDisplaySettings = {
   journalCards: { guidance: true, dailySummary: true, quickAdd: true, dayOverview: true },
@@ -94,6 +101,10 @@ export default function App() {
   const [uxDisplaySettings, setUxDisplaySettings] = useState<UXDisplaySettings>(getInitialUxDisplaySettings);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [quickAddMode, setQuickAddMode] = useState<'frequent' | 'recent'>('frequent');
+  const [quickAddMoment, setQuickAddMoment] = useState<MealMoment>(
+    () => getDefaultMealMomentForHour(new Date().getHours())
+  );
+  const [quickAddMomentOverride, setQuickAddMomentOverride] = useState(false);
 
   const handleUxProfileChange = (profile: UXProfile) => {
     setUxProfile(profile);
@@ -135,6 +146,7 @@ export default function App() {
   const [prefillQuantity, setPrefillQuantity] = useState(1);
   const [prefillWeightMode, setPrefillWeightMode] = useState<WeightMode>('auto');
   const [prefillManualWeight, setPrefillManualWeight] = useState(100);
+  const [prefillMealMoment, setPrefillMealMoment] = useState<MealMoment>(() => getDefaultMealMomentForHour(new Date().getHours()));
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const {
@@ -161,14 +173,23 @@ export default function App() {
     handleSignOut,
   } = useNutritionStore();
 
+  useEffect(() => {
+    if (quickAddMomentOverride) return;
+    const syncCurrentMoment = () => {
+      setQuickAddMoment(getDefaultMealMomentForHour(new Date().getHours()));
+    };
+    const intervalId = window.setInterval(syncCurrentMoment, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, [quickAddMomentOverride]);
+
   const fullCatalog = useMemo(() => [...customItems, ...DEFAULT_CATALOG], [customItems]);
   const daySummary = useMemo(
     () => summarizeDay(entries, selectedDate, settings),
     [entries, selectedDate, settings]
   );
   const quickItems = useMemo(
-    () => getQuickAddSuggestions(entries, fullCatalog, quickAddMode),
-    [entries, fullCatalog, quickAddMode]
+    () => getQuickAddSuggestions(entries, fullCatalog, quickAddMode, quickAddMoment),
+    [entries, fullCatalog, quickAddMode, quickAddMoment]
   );
 
   if (!authReady) {
@@ -199,6 +220,7 @@ export default function App() {
     setPrefillQuantity(1);
     setPrefillWeightMode('auto');
     setPrefillManualWeight(100);
+    setPrefillMealMoment(getDefaultMealMomentForHour(new Date().getHours()));
     setModalOpen(true);
   };
 
@@ -211,7 +233,7 @@ export default function App() {
     setModalOpen(true);
   };
 
-  const handleQuickAddFromCatalog = (item: CatalogItem, trigger?: HTMLElement, initialQuantity = 1, initialWeightMode: WeightMode = 'auto', initialManualWeight = 100) => {
+  const handleQuickAddFromCatalog = (item: CatalogItem, trigger?: HTMLElement, initialQuantity = 1, initialWeightMode: WeightMode = 'auto', initialManualWeight = 100, initialMealMoment: MealMoment = quickAddMoment) => {
     modalReturnFocusRef.current = trigger ?? (
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     );
@@ -220,6 +242,7 @@ export default function App() {
     setPrefillQuantity(initialQuantity);
     setPrefillWeightMode(initialWeightMode);
     setPrefillManualWeight(initialManualWeight);
+    setPrefillMealMoment(initialMealMoment);
     setActiveTab('journal');
     setModalOpen(true);
   };
@@ -361,13 +384,55 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+                  <div className="mt-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-bold uppercase tracking-[.1em] text-slate-500">Moment de consommation</p>
+                      {quickAddMomentOverride && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickAddMoment(getDefaultMealMomentForHour(new Date().getHours()));
+                            setQuickAddMomentOverride(false);
+                          }}
+                          className="min-h-8 rounded-lg px-2 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-50"
+                        >
+                          Moment actuel
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Moment des raccourcis">
+                      {QUICK_ADD_MOMENTS.map((moment) => (
+                        <button
+                          key={moment.value}
+                          type="button"
+                          aria-pressed={quickAddMoment === moment.value}
+                          onClick={() => {
+                            setQuickAddMoment(moment.value);
+                            setQuickAddMomentOverride(true);
+                          }}
+                          className={`min-h-9 rounded-xl border px-2 py-2 text-[10px] font-bold transition ${quickAddMoment === moment.value
+                            ? 'border-emerald-800 bg-emerald-800 text-white shadow-sm'
+                            : 'border-slate-100 bg-slate-50 text-slate-600 hover:border-emerald-200 hover:bg-emerald-50'}`}
+                        >
+                          {moment.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] leading-4 text-slate-500" data-testid="quick-add-context">
+                      {quickItems.some((item) => item.isContextual)
+                        ? `Habitudes observées pour ${MEAL_MOMENT_LABELS[quickAddMoment].toLocaleLowerCase('fr-FR')}.`
+                        : quickItems.some((item) => item.usageCount > 0)
+                          ? `Pas encore d’habitudes pour ${MEAL_MOMENT_LABELS[quickAddMoment].toLocaleLowerCase('fr-FR')} : vos habitudes générales sont proposées.`
+                          : 'Suggestions de départ : vos raccourcis se personnaliseront avec vos prises.'}
+                    </p>
+                  </div>
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     {quickItems.map((item) => (
                       <button
                         key={item.id}
                         type="button"
                         data-testid="quick-add-suggestion"
-                        onClick={() => handleQuickAddFromCatalog(item, undefined, item.suggestedQuantity, item.weightMode, item.manualWeight)}
+                        onClick={() => handleQuickAddFromCatalog(item, undefined, item.suggestedQuantity, item.weightMode, item.manualWeight, quickAddMoment)}
                         aria-label={`Ajouter ${item.name} au journal`}
                         className="group min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/70"
                       >
@@ -378,9 +443,7 @@ export default function App() {
                         <span data-ux-display="detailed" className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
                         <span className="mt-1 block truncate text-[9px] font-semibold text-emerald-800/80">
                           {item.usageCount > 0
-                            ? quickAddMode === 'frequent'
-                              ? `Ajouté ${item.usageCount} fois`
-                              : `Dernière prise · ${formatFullFrenchDate(item.lastUsedDateKey, todayKey)}`
+                            ? item.activeDays + ' jour(s) · ' + item.usageCount + ' prise(s)'
                             : 'Suggestion de départ'}
                         </span>
                       </button>
@@ -473,6 +536,7 @@ export default function App() {
               setPrefillQuantity(1);
               setPrefillWeightMode('auto');
               setPrefillManualWeight(100);
+              setPrefillMealMoment(getDefaultMealMomentForHour(new Date().getHours()));
             }}
             catalog={fullCatalog}
             defaultDateKey={selectedDate}
@@ -481,6 +545,7 @@ export default function App() {
             prefillQuantity={prefillQuantity}
             prefillWeightMode={prefillWeightMode}
             prefillManualWeight={prefillManualWeight}
+            prefillMealMoment={prefillMealMoment}
             returnFocusTarget={modalReturnFocusRef.current}
             onSubmit={handleSubmitEntry}
           />
