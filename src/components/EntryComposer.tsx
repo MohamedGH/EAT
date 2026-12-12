@@ -27,6 +27,7 @@ interface EntryComposerProps {
   prefillQuantity?: number;
   prefillWeightMode?: WeightMode;
   prefillManualWeight?: number;
+  prefillMealMoment?: MealMoment;
   returnFocusTarget?: HTMLElement | null;
   onSubmit: (payload: NewEntryPayload, editingId?: string) => Promise<string | null>;
 }
@@ -47,6 +48,7 @@ export function EntryComposer({
   prefillQuantity = 1,
   prefillWeightMode = 'auto',
   prefillManualWeight = 100,
+  prefillMealMoment = getDefaultMealMomentForHour(new Date().getHours()),
   returnFocusTarget,
   onSubmit,
 }: EntryComposerProps) {
@@ -96,6 +98,7 @@ export function EntryComposer({
         setWeightMode('manual');
         setManualWeight(String(prefillManualWeight));
       }
+      setMealMoment(prefillMealMoment);
       setDateKey(defaultDateKey);
       setTimeStr(getCurrentTimeStr());
       setErrorMsg(null);
@@ -105,7 +108,8 @@ export function EntryComposer({
     setDateKey(defaultDateKey);
     setTimeStr(getCurrentTimeStr());
     setQuantity('1');
-  }, [editingEntry, prefillItem, prefillQuantity, prefillWeightMode, prefillManualWeight, defaultDateKey]);
+    setMealMoment(getDefaultMealMomentForHour(new Date().getHours()));
+  }, [editingEntry, prefillItem, prefillQuantity, prefillWeightMode, prefillManualWeight, prefillMealMoment, defaultDateKey]);
 
   useLayoutEffect(() => {
     if (mode !== 'modal' || !isOpen) return;
