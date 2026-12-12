@@ -67,12 +67,9 @@ export function getQuickAddSuggestions(
   });
 
   return ranked.slice(0, 4).map(({ count, latest }) => {
-    const normalizedName = latest.name.trim().toLocaleLowerCase('fr-FR');
-    const catalogItem = catalog.find((item) =>
-      item.category === latest.category
-      && item.name.trim().toLocaleLowerCase('fr-FR') === normalizedName
-    );
-    const fallbackItem: CatalogItem = {
+    // Reuse the exact settings from the latest recorded intake, even when the
+    // catalogue item has since been edited or removed.
+    const latestItem: CatalogItem = {
       id: `history_${latest.id}`,
       name: latest.name,
       category: latest.category,
@@ -81,7 +78,7 @@ export function getQuickAddSuggestions(
       kcalPer100: latest.kcalPer100,
     };
     return {
-      ...(catalogItem ?? fallbackItem),
+      ...latestItem,
       usageCount: count,
       suggestedQuantity: latest.quantity,
       lastUsedDateKey: latest.dateKey,
