@@ -28,6 +28,35 @@ export interface QuickAddSuggestion extends CatalogItem {
 
 export type QuickAddMode = 'frequent' | 'recent';
 
+export type SuggestionFeedbackVote = 'relevant' | 'irrelevant';
+
+export interface SuggestionFeedback {
+  id: string;
+  itemKey: string;
+  itemName: string;
+  category: IntakeCategory;
+  mealMoment: MealMoment;
+  referenceDateKey: string;
+  predictionScore: number;
+  predictionLevel: 'strong' | 'moderate' | 'low';
+  vote: SuggestionFeedbackVote;
+}
+
+export function getSuggestionFeedbackId(
+  itemKey: string,
+  mealMoment: MealMoment,
+  referenceDateKey: string
+): string {
+  const source = itemKey + '|' + mealMoment + '|' + referenceDateKey;
+  let hash = 2166136261;
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 'feedback_' + (hash >>> 0).toString(36);
+}
+
+
 /**
  * Builds explainable, personal intake predictions from the user's own journal.
  * Demo rows are ignored, and future entries never influence a historical date.
