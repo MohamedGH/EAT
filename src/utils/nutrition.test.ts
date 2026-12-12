@@ -202,7 +202,7 @@ test('quick-add suggestions rank personal items by frequency or recency', async 
   ];
 
   const frequent = getQuickAddSuggestions(entries, [], 'frequent');
-  assert.equal(frequent[0].name, 'Pomme');
+  assert.equal(frequent[0].name, 'pomme');
   assert.equal(frequent[0].usageCount, 2);
   assert.equal(frequent[0].unitLabel, 'portion');
   assert.equal(frequent[0].id, 'history_entry_3');
