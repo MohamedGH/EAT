@@ -7,6 +7,8 @@ import {
   computeEntryMetrics,
   createDeterministicSeedEntries,
   exportEntriesToCsv,
+  getDefaultMealMomentForHour,
+  getQuickAddSuggestions,
   summarizeDay,
   validateCustomItemInput,
   validateEntryInput,
@@ -227,4 +229,48 @@ test('quick-add falls back to starter choices when there is no personal history'
   const suggestions = getQuickAddSuggestions([], catalog);
   assert.deepEqual(suggestions.map((item) => item.name), ['Eau plate', 'Pomme']);
   assert.ok(suggestions.every((item) => item.usageCount === 0));
+});
+
+
+test('contextual quick-add prioritizes habits repeated across distinct days for the selected meal', () => {
+  const makeEntry = (id: string, name: string, dateKey: string, timeStr: string, mealMoment: 'breakfast' | 'lunch') => ({
+    id, name, category: 'food' as const, mealMoment, dateKey, timeStr,
+    quantity: 1, unitLabel: 'portion', unitWeight: 100, weightMode: 'auto' as const,
+    totalWeight: 100, kcalPer100: 100, totalCalories: 100,
+  });
+  const entries = [
+    makeEntry('oat-1', 'Flocons d’avoine', '2026-12-10', '08:00', 'breakfast'),
+    makeEntry('oat-2', 'Flocons d’avoine', '2026-12-11', '08:05', 'breakfast'),
+    makeEntry('oat-3', 'Flocons d’avoine', '2026-12-12', '08:10', 'breakfast'),
+    makeEntry('bread-1', 'Pain complet', '2026-12-12', '08:20', 'breakfast'),
+    makeEntry('bread-2', 'Pain complet', '2026-12-12', '08:21', 'breakfast'),
+    makeEntry('bread-3', 'Pain complet', '2026-12-12', '08:22', 'breakfast'),
+    makeEntry('bread-4', 'Pain complet', '2026-12-12', '08:23', 'breakfast'),
+    makeEntry('soup-1', 'Soupe maison', '2026-12-12', '12:00', 'lunch'),
+  ];
+
+  const frequent = getQuickAddSuggestions(entries, [], 'frequent', 'breakfast');
+  assert.equal(frequent[0].name, 'Flocons d’avoine');
+  assert.equal(frequent[0].activeDays, 3,
+    'Distinct consumption days should rank ahead of multiple entries on a single day.');
+  assert.equal(frequent[0].usageCount, 3);
+  assert.ok(frequent.every((item) => item.isContextual));
+  assert.ok(frequent.every((item) => item.name !== 'Soupe maison'));
+
+  const recent = getQuickAddSuggestions(entries, [], 'recent', 'breakfast');
+  assert.equal(recent[0].name, 'Pain complet',
+    'Recent mode should sort only the selected meal moment by last use.');
+  assert.ok(recent.every((item) => item.isContextual));
+
+  const fallback = getQuickAddSuggestions(entries, [], 'frequent', 'dinner');
+  assert.equal(fallback[0].name, 'Flocons d’avoine');
+  assert.ok(fallback.every((item) => !item.isContextual),
+    'When no history exists for a moment, suggestions should fall back to broader personal habits.');
+});
+
+test('meal moment boundaries follow the day schedule', () => {
+  assert.deepEqual(
+    [7, 10, 11, 14, 15, 17, 18, 23].map(getDefaultMealMomentForHour),
+    ['breakfast', 'breakfast', 'lunch', 'lunch', 'snack', 'snack', 'dinner', 'dinner'],
+  );
 });
