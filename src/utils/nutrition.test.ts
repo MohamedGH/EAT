@@ -203,7 +203,7 @@ test('quick-add suggestions rank personal items by frequency or recency', async 
     { ...makeEntry('entry_3', 'pomme', '2026-12-11', '08:00', 'food', 2), weightMode: 'manual' as const, totalWeight: 275 },
   ];
 
-  const frequent = getQuickAddSuggestions(entries, [], 'frequent');
+  const frequent = getQuickAddSuggestions(entries, [], 'frequent', undefined, '2026-12-12');
   assert.equal(frequent[0].name, 'pomme');
   assert.equal(frequent[0].usageCount, 2);
   assert.equal(frequent[0].suggestedQuantity, 2);
@@ -214,7 +214,7 @@ test('quick-add suggestions rank personal items by frequency or recency', async 
   assert.equal(frequent[0].unitLabel, 'portion');
   assert.equal(frequent[0].id, 'history_entry_3');
 
-  const recent = getQuickAddSuggestions(entries, [], 'recent');
+  const recent = getQuickAddSuggestions(entries, [], 'recent', undefined, '2026-12-12');
   assert.equal(recent[0].name, 'Soupe maison');
   assert.equal(recent[0].lastUsedDateKey, '2026-12-12');
   assert.equal(recent[1].name, 'pomme');
@@ -249,7 +249,7 @@ test('contextual quick-add prioritizes habits repeated across distinct days for 
     makeEntry('soup-1', 'Soupe maison', '2026-12-12', '12:00', 'lunch'),
   ];
 
-  const frequent = getQuickAddSuggestions(entries, [], 'frequent', 'breakfast');
+  const frequent = getQuickAddSuggestions(entries, [], 'frequent', 'breakfast', '2026-12-12');
   assert.equal(frequent[0].name, 'Flocons d’avoine');
   assert.equal(frequent[0].activeDays, 3,
     'Distinct consumption days should rank ahead of multiple entries on a single day.');
@@ -257,12 +257,12 @@ test('contextual quick-add prioritizes habits repeated across distinct days for 
   assert.ok(frequent.every((item) => item.isContextual));
   assert.ok(frequent.every((item) => item.name !== 'Soupe maison'));
 
-  const recent = getQuickAddSuggestions(entries, [], 'recent', 'breakfast');
+  const recent = getQuickAddSuggestions(entries, [], 'recent', 'breakfast', '2026-12-12');
   assert.equal(recent[0].name, 'Pain complet',
     'Recent mode should sort only the selected meal moment by last use.');
   assert.ok(recent.every((item) => item.isContextual));
 
-  const fallback = getQuickAddSuggestions(entries, [], 'frequent', 'dinner');
+  const fallback = getQuickAddSuggestions(entries, [], 'frequent', 'dinner', '2026-12-12');
   assert.equal(fallback[0].name, 'Flocons d’avoine');
   assert.ok(fallback.every((item) => !item.isContextual),
     'When no history exists for a moment, suggestions should fall back to broader personal habits.');
