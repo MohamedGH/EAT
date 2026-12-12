@@ -179,14 +179,14 @@ test('exportEntriesToCsv generates valid CSV header and rows', () => {
 
 test('quick-add suggestions rank personal items by frequency or recency', async () => {
   const { getQuickAddSuggestions } = await import('./nutrition');
-  const makeEntry = (id: string, name: string, dateKey: string, timeStr: string, category: 'food' | 'drink' = 'food') => ({
+  const makeEntry = (id: string, name: string, dateKey: string, timeStr: string, category: 'food' | 'drink' = 'food', quantity = 1) => ({
     id,
     name,
     category,
     mealMoment: 'lunch' as const,
     dateKey,
     timeStr,
-    quantity: 1,
+    quantity,
     unitLabel: category === 'drink' ? 'verre' : 'portion',
     unitWeight: 180,
     weightMode: 'auto' as const,
@@ -198,12 +198,13 @@ test('quick-add suggestions rank personal items by frequency or recency', async 
     makeEntry('seed_1', 'Eau plate', '2026-12-12', '09:00', 'drink'),
     makeEntry('entry_1', 'Pomme', '2026-12-10', '08:00'),
     makeEntry('entry_2', 'Soupe maison', '2026-12-12', '12:00'),
-    makeEntry('entry_3', 'pomme', '2026-12-11', '08:00'),
+    makeEntry('entry_3', 'pomme', '2026-12-11', '08:00', 'food', 2),
   ];
 
   const frequent = getQuickAddSuggestions(entries, [], 'frequent');
   assert.equal(frequent[0].name, 'pomme');
   assert.equal(frequent[0].usageCount, 2);
+  assert.equal(frequent[0].suggestedQuantity, 2);
   assert.equal(frequent[0].unitLabel, 'portion');
   assert.equal(frequent[0].id, 'history_entry_3');
 
