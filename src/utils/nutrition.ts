@@ -16,6 +16,9 @@ export interface QuickAddSuggestion extends CatalogItem {
   weekdayDays: number;
   isContextual: boolean;
   historyScope: 'meal' | 'general' | 'starter';
+  predictionScore: number;
+  predictionLevel: 'strong' | 'moderate' | 'low';
+  predictionReason: string;
   suggestedQuantity: number;
   weightMode: WeightMode;
   manualWeight: number;
@@ -26,13 +29,26 @@ export interface QuickAddSuggestion extends CatalogItem {
 export type QuickAddMode = 'frequent' | 'recent';
 
 /**
- * Builds personalized quick-add suggestions from real user entries.
- * Seed/demo rows are deliberately ignored so onboarding examples do not
- * become misleading personal habits.
+ * Builds explainable, personal intake predictions from the user's own journal.
+ * Demo rows are ignored, and future entries never influence a historical date.
  */
 function getWeekdayIndex(dateKey: string): number {
   const [year, month, day] = dateKey.split('-').map(Number);
   return new Date(year, month - 1, day).getDay();
+}
+
+function getDaysBetweenDateKeys(laterDateKey: string, earlierDateKey: string): number {
+  const [laterYear, laterMonth, laterDay] = laterDateKey.split('-').map(Number);
+  const [earlierYear, earlierMonth, earlierDay] = earlierDateKey.split('-').map(Number);
+  const later = Date.UTC(laterYear, laterMonth - 1, laterDay);
+  const earlier = Date.UTC(earlierYear, earlierMonth - 1, earlierDay);
+  return Math.max(0, Math.floor((later - earlier) / 86_400_000));
+}
+
+function getPredictionLevel(score: number): QuickAddSuggestion['predictionLevel'] {
+  if (score >= 70) return 'strong';
+  if (score >= 45) return 'moderate';
+  return 'low';
 }
 
 export function getQuickAddSuggestions(
@@ -47,10 +63,12 @@ export function getQuickAddSuggestions(
     (entry) => entry && !entry.id.startsWith('seed_') && entry.name.trim() && entry.dateKey <= referenceDateKey
   );
   const recentStart = shiftDateKey(referenceDateKey, -41);
+  const weekdayStart = shiftDateKey(referenceDateKey, -83);
   const recentEntries = historyEntries.filter((entry) => entry.dateKey >= recentStart);
   const momentEntries = mealMoment
     ? recentEntries.filter((entry) => entry.mealMoment === mealMoment)
     : recentEntries;
+
   // Prefer habits for this meal in the last six weeks. If none exist, use
   // recent general habits, then older personal history before starter items.
   const isContextual = Boolean(mealMoment && momentEntries.length > 0);
@@ -60,15 +78,24 @@ export function getQuickAddSuggestions(
   const sourceEntries = momentEntries.length > 0
     ? momentEntries
     : recentEntries.length > 0 ? recentEntries : historyEntries;
+
   const referenceWeekday = getWeekdayIndex(referenceDateKey);
-  const groups = new Map<string, { count: number; days: Set<string>; recentDays: Set<string>; weekdayDays: Set<string>; latest: IntakeEntry }>();
+  const groups = new Map<string, {
+    count: number;
+    days: Set<string>;
+    recentDays: Set<string>;
+    weekdayDays: Set<string>;
+    latest: IntakeEntry;
+  }>();
 
   for (const entry of sourceEntries) {
     const normalizedName = entry.name.trim().toLocaleLowerCase('fr-FR');
     const key = entry.category + ': ' + normalizedName;
     const current = groups.get(key);
     const isRecent = entry.dateKey >= recentStart;
-    const isMatchingWeekday = getWeekdayIndex(entry.dateKey) === referenceWeekday;
+    const isMatchingWeekday = entry.dateKey >= weekdayStart
+      && getWeekdayIndex(entry.dateKey) === referenceWeekday;
+
     if (!current) {
       groups.set(key, {
         count: 1,
@@ -79,6 +106,7 @@ export function getQuickAddSuggestions(
       });
       continue;
     }
+
     current.count += 1;
     current.days.add(entry.dateKey);
     if (isRecent) current.recentDays.add(entry.dateKey);
@@ -101,6 +129,9 @@ export function getQuickAddSuggestions(
       weekdayDays: 0,
       isContextual: false,
       historyScope: 'starter',
+      predictionScore: 0,
+      predictionLevel: 'low',
+      predictionReason: 'Historique insuffisant pour anticiper',
       suggestedQuantity: 1,
       weightMode: 'auto',
       manualWeight: item.defaultWeightPerUnit,
@@ -109,18 +140,46 @@ export function getQuickAddSuggestions(
     }));
   }
 
-  const ranked = [...groups.values()].sort((left, right) => {
+  const ranked = [...groups.values()].map((group) => {
+    const daysSinceLastUse = getDaysBetweenDateKeys(referenceDateKey, group.latest.dateKey);
+    // The score is a transparent heuristic, not a statistical probability:
+    // 40 points for recent recurrence, 30 for weekly rhythm, 20 for meal
+    // context (or 8 for a general fallback), and up to 10 for recency.
+    const predictionScore = Math.min(40, group.recentDays.size * 10)
+      + Math.min(30, group.weekdayDays.size * 10)
+      + (isContextual ? 20 : 8)
+      + Math.max(0, Math.round(10 * (1 - daysSinceLastUse / 42)));
+    const predictionReason = group.weekdayDays.size > 1
+      ? 'Rythme hebdomadaire · ' + group.weekdayDays.size + ' occurrences'
+      : group.recentDays.size > 1
+        ? 'Récurrence récente · ' + group.recentDays.size + ' jours actifs'
+        : isContextual
+          ? 'Déjà associé à ce repas'
+          : daysSinceLastUse <= 7
+            ? 'Prise récente · il y a ' + daysSinceLastUse + ' j'
+            : 'Habitude générale à confirmer';
+
+    return {
+      ...group,
+      predictionScore: Math.min(100, predictionScore),
+      predictionLevel: getPredictionLevel(predictionScore),
+      predictionReason,
+    };
+  });
+
+  ranked.sort((left, right) => {
     const leftLastUsed = left.latest.dateKey + 'T' + left.latest.timeStr;
     const rightLastUsed = right.latest.dateKey + 'T' + right.latest.timeStr;
     if (mode === 'recent') return rightLastUsed.localeCompare(leftLastUsed);
-    return right.recentDays.size - left.recentDays.size
+    return right.predictionScore - left.predictionScore
+      || right.recentDays.size - left.recentDays.size
       || right.weekdayDays.size - left.weekdayDays.size
       || right.days.size - left.days.size
       || right.count - left.count
       || rightLastUsed.localeCompare(leftLastUsed);
   });
 
-  return ranked.slice(0, 4).map(({ count, days, recentDays, weekdayDays, latest }) => {
+  return ranked.slice(0, 4).map(({ count, days, recentDays, weekdayDays, latest, predictionScore, predictionLevel, predictionReason }) => {
     // Reuse the exact settings from the latest recorded intake.
     const latestItem: CatalogItem = {
       id: 'history_' + latest.id,
@@ -138,6 +197,9 @@ export function getQuickAddSuggestions(
       weekdayDays: weekdayDays.size,
       isContextual,
       historyScope,
+      predictionScore,
+      predictionLevel,
+      predictionReason,
       suggestedQuantity: latest.quantity,
       weightMode: latest.weightMode,
       manualWeight: latest.totalWeight,
