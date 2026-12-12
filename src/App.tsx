@@ -3,7 +3,7 @@ import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-reac
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
 import type { CatalogItem, IntakeEntry, MealMoment, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
-import { formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, MEAL_MOMENT_LABELS, formatShortFrenchDay, summarizeDay } from './utils/nutrition';
+import { formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
