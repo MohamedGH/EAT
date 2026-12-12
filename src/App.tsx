@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXProfile } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
 import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -113,6 +113,21 @@ export default function App() {
   };
 
   const activeUxDisplaySettings = uxProfile === 'custom' ? uxDisplaySettings : DEFAULT_UX_DISPLAY_SETTINGS;
+
+  const handleDashboardReorder = <T extends UXJournalSidebarCard | UXTrendCard | UXTrendChart | UXTrendIndicator>(
+    group: 'journalCardOrder' | 'trendCardOrder' | 'trendChartOrder' | 'trendIndicatorOrder',
+    source: T,
+    target: T
+  ) => {
+    const current = activeUxDisplaySettings[group] as T[];
+    const from = current.indexOf(source);
+    const to = current.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+    const next = [...current];
+    next.splice(from, 1);
+    next.splice(to, 0, source);
+    handleUxDisplaySettingsChange({ ...uxDisplaySettings, [group]: next } as UXDisplaySettings);
+  };
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<IntakeEntry | null>(null);
   const [prefillItem, setPrefillItem] = useState<CatalogItem | null>(null);
@@ -298,7 +313,7 @@ export default function App() {
 
               <aside className="flex flex-col gap-4 lg:col-span-4">
                 {activeUxDisplaySettings.journalCards.guidance && (
-                <section data-custom-order="journal-guidance" data-ux-display="guided" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('guidance') }} className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
+                <section draggable={uxProfile === 'custom'} onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'guidance'); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={(event) => { if (uxProfile === 'custom') event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); if (uxProfile === 'custom') handleDashboardReorder('journalCardOrder', event.dataTransfer.getData('text/plain') as UXJournalSidebarCard, 'guidance'); }} data-custom-order="journal-guidance" data-ux-display="guided" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('guidance') }} className="relative overflow-hidden rounded-[26px] border border-[#dce8d4] bg-gradient-to-br from-[#eef5e8] via-[#fbfcf8] to-[#eaf3ed] p-5 shadow-[0_10px_28px_rgba(34,57,39,.045)] sm:p-6">
                   <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full border border-[#cbdcc3]/60" />
                   <div className="pointer-events-none absolute -right-2 -top-4 h-24 w-24 rounded-full border border-[#cbdcc3]/50" />
                   <div className="relative">
@@ -322,7 +337,7 @@ export default function App() {
                 )}
 
                 {activeUxDisplaySettings.journalCards.quickAdd && (
-                <section data-custom-order="journal-quickAdd" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('quickAdd') }} className="surface-card p-5 sm:p-5">
+                <section draggable={uxProfile === 'custom'} onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'quickAdd'); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={(event) => { if (uxProfile === 'custom') event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); if (uxProfile === 'custom') handleDashboardReorder('journalCardOrder', event.dataTransfer.getData('text/plain') as UXJournalSidebarCard, 'quickAdd'); }} data-custom-order="journal-quickAdd" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('quickAdd') }} className="surface-card p-5 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h2 className="font-display text-sm font-bold text-slate-900">Ajout rapide</h2>
@@ -352,7 +367,7 @@ export default function App() {
                 )}
 
                 {activeUxDisplaySettings.journalCards.dayOverview && (
-                <section data-custom-order="journal-dayOverview" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('dayOverview') }} className="surface-card p-5">
+                <section draggable={uxProfile === 'custom'} onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'dayOverview'); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={(event) => { if (uxProfile === 'custom') event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); if (uxProfile === 'custom') handleDashboardReorder('journalCardOrder', event.dataTransfer.getData('text/plain') as UXJournalSidebarCard, 'dayOverview'); }} data-custom-order="journal-dayOverview" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('dayOverview') }} className="surface-card p-5">
                   <h2 className="font-display text-sm font-bold text-slate-900">Votre journée</h2>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-emerald-50/80 p-3">
@@ -391,6 +406,7 @@ export default function App() {
               todayKey={todayKey}
               settings={settings}
               uxDisplaySettings={activeUxDisplaySettings}
+              onReorder={handleDashboardReorder}
               onSelectDateFromChart={(dateKey) => {
                 setSelectedDate(dateKey);
                 setActiveTab('journal');
