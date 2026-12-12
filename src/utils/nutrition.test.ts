@@ -205,8 +205,10 @@ test('quick-add suggestions rank personal items by frequency or recency', async 
   assert.equal(frequent[0].name, 'pomme');
   assert.equal(frequent[0].usageCount, 2);
   assert.equal(frequent[0].suggestedQuantity, 2);
-  assert.equal(frequent[0].defaultWeightPerUnit, 137.5,
-    'Manual weights should be converted to an equivalent per-unit weight for reuse.');
+  assert.equal(frequent[0].defaultWeightPerUnit, 180);
+  assert.equal(frequent[0].weightMode, 'manual');
+  assert.equal(frequent[0].manualWeight, 275,
+    'The exact manually entered total weight should be preserved.');
   assert.equal(frequent[0].unitLabel, 'portion');
   assert.equal(frequent[0].id, 'history_entry_3');
 
