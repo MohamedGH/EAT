@@ -240,17 +240,19 @@ async function testDesktop(browser) {
     await nav.getByRole('button', { name: 'Journal' }).click();
     await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
     await page.getByRole('heading', { name: 'Ajout rapide' }).waitFor({ state: 'visible' });
+    await page.locator('[data-custom-order="journal-quickAdd"]').dragTo(page.locator('[data-custom-order="journal-dayOverview"]'));
     const journalOrder = await page.locator('aside [data-custom-order^="journal-"]').evaluateAll((items) =>
       items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
-    assert.deepEqual(journalOrder, ['journal-quickAdd', 'journal-guidance', 'journal-dayOverview'],
+    assert.deepEqual(journalOrder, ['journal-guidance', 'journal-dayOverview', 'journal-quickAdd'],
       'The custom journal order should be applied to visible cards.');
 
     await nav.getByRole('button', { name: 'Tendances' }).click();
     await page.getByRole('heading', { name: 'Apports caloriques par jour' }).waitFor({ state: 'visible' });
     await page.getByText('Moyenne calorique', { exact: true }).waitFor({ state: 'visible' });
+    await page.locator('[data-custom-order="trend-chart-hydration"]').dragTo(page.locator('[data-custom-order="trend-chart-calories"]'));
     const chartOrder = await page.locator('[data-testid="trend-content-layout"] [data-custom-order^="trend-chart-"]').evaluateAll((items) =>
       items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
-    assert.deepEqual(chartOrder, ['trend-chart-hydration', 'trend-chart-calories'],
+    assert.deepEqual(chartOrder, ['trend-chart-calories', 'trend-chart-hydration'],
       'The custom chart order should be applied to the trends view.');
     const trendCardsOrder = await page.locator('[data-testid="trend-content-layout"] [data-custom-order^="trend-card-"]').evaluateAll((items) =>
       items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
