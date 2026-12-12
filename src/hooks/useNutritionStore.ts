@@ -564,20 +564,31 @@ export function useNutritionStore() {
 
       const path = `users/${user.uid}/suggestionFeedback/${feedback.id}`;
       try {
-        await setDoc(doc(db, path), {
-          id: feedback.id,
-          userId: user.uid,
-          itemKey: feedback.itemKey,
-          itemName: feedback.itemName.trim(),
-          category: feedback.category,
-          mealMoment: feedback.mealMoment,
-          referenceDateKey: feedback.referenceDateKey,
-          predictionScore: feedback.predictionScore,
-          predictionLevel: feedback.predictionLevel,
-          vote: feedback.vote,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
+        const feedbackRef = doc(db, path);
+        const existing = await getDoc(feedbackRef);
+        if (existing.exists()) {
+          await updateDoc(feedbackRef, {
+            predictionScore: feedback.predictionScore,
+            predictionLevel: feedback.predictionLevel,
+            vote: feedback.vote,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(feedbackRef, {
+            id: feedback.id,
+            userId: user.uid,
+            itemKey: feedback.itemKey,
+            itemName: feedback.itemName.trim(),
+            category: feedback.category,
+            mealMoment: feedback.mealMoment,
+            referenceDateKey: feedback.referenceDateKey,
+            predictionScore: feedback.predictionScore,
+            predictionLevel: feedback.predictionLevel,
+            vote: feedback.vote,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
         return null;
       } catch (error) {
         return reportFirestoreError(error, OperationType.WRITE, path);
