@@ -11,6 +11,8 @@ import type {
 
 export interface QuickAddSuggestion extends CatalogItem {
   usageCount: number;
+  activeDays: number;
+  isContextual: boolean;
   suggestedQuantity: number;
   weightMode: WeightMode;
   manualWeight: number;
@@ -28,21 +30,32 @@ export type QuickAddMode = 'frequent' | 'recent';
 export function getQuickAddSuggestions(
   entries: IntakeEntry[],
   catalog: CatalogItem[],
-  mode: QuickAddMode = 'frequent'
+  mode: QuickAddMode = 'frequent',
+  mealMoment?: MealMoment
 ): QuickAddSuggestion[] {
-  const groups = new Map<string, { count: number; latest: IntakeEntry }>();
+  const personalEntries = entries.filter(
+    (entry) => entry && !entry.id.startsWith('seed_') && entry.name.trim()
+  );
+  const momentEntries = mealMoment
+    ? personalEntries.filter((entry) => entry.mealMoment === mealMoment)
+    : personalEntries;
+  // Fall back to the user's broader history when they have not logged this
+  // meal moment yet; starter items are only used when no personal history exists.
+  const isContextual = Boolean(mealMoment && momentEntries.length > 0);
+  const sourceEntries = isContextual ? momentEntries : personalEntries;
+  const groups = new Map<string, { count: number; days: Set<string>; latest: IntakeEntry }>();
 
-  for (const entry of entries) {
-    if (!entry || entry.id.startsWith('seed_') || !entry.name.trim()) continue;
+  for (const entry of sourceEntries) {
     const normalizedName = entry.name.trim().toLocaleLowerCase('fr-FR');
-    const key = `${entry.category}: ${normalizedName}`;
+    const key = entry.category + ': ' + normalizedName;
     const current = groups.get(key);
     if (!current) {
-      groups.set(key, { count: 1, latest: entry });
+      groups.set(key, { count: 1, days: new Set([entry.dateKey]), latest: entry });
       continue;
     }
     current.count += 1;
-    if (`${entry.dateKey}T${entry.timeStr}` > `${current.latest.dateKey}T${current.latest.timeStr}`) {
+    current.days.add(entry.dateKey);
+    if ((entry.dateKey + 'T' + entry.timeStr) > (current.latest.dateKey + 'T' + current.latest.timeStr)) {
       current.latest = entry;
     }
   }
@@ -55,6 +68,8 @@ export function getQuickAddSuggestions(
     return (defaults.length ? defaults : catalog.slice(0, 4)).map((item) => ({
       ...item,
       usageCount: 0,
+      activeDays: 0,
+      isContextual: false,
       suggestedQuantity: 1,
       weightMode: 'auto',
       manualWeight: item.defaultWeightPerUnit,
@@ -64,17 +79,19 @@ export function getQuickAddSuggestions(
   }
 
   const ranked = [...groups.values()].sort((left, right) => {
-    const leftLastUsed = `${left.latest.dateKey}T${left.latest.timeStr}`;
-    const rightLastUsed = `${right.latest.dateKey}T${right.latest.timeStr}`;
+    const leftLastUsed = left.latest.dateKey + 'T' + left.latest.timeStr;
+    const rightLastUsed = right.latest.dateKey + 'T' + right.latest.timeStr;
     if (mode === 'recent') return rightLastUsed.localeCompare(leftLastUsed);
-    return right.count - left.count || rightLastUsed.localeCompare(leftLastUsed);
+    return right.days.size - left.days.size
+      || right.count - left.count
+      || rightLastUsed.localeCompare(leftLastUsed);
   });
 
-  return ranked.slice(0, 4).map(({ count, latest }) => {
+  return ranked.slice(0, 4).map(({ count, days, latest }) => {
     // Reuse the exact settings from the latest recorded intake, even when the
     // catalogue item has since been edited or removed.
     const latestItem: CatalogItem = {
-      id: `history_${latest.id}`,
+      id: 'history_' + latest.id,
       name: latest.name,
       category: latest.category,
       unitLabel: latest.unitLabel,
@@ -84,6 +101,8 @@ export function getQuickAddSuggestions(
     return {
       ...latestItem,
       usageCount: count,
+      activeDays: days.size,
+      isContextual,
       suggestedQuantity: latest.quantity,
       weightMode: latest.weightMode,
       manualWeight: latest.totalWeight,
