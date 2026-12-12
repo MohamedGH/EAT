@@ -134,16 +134,8 @@ service cloud.firestore {
 
       match /suggestionFeedback/{feedbackId} {
         function isValidSuggestionFeedback(data) {
-          return data.keys().hasAll([
-              'id', 'userId', 'itemKey', 'itemName', 'category', 'mealMoment',
-              'referenceDateKey', 'predictionScore', 'predictionLevel', 'vote',
-              'createdAt', 'updatedAt'
-            ])
-            && data.keys().hasOnly([
-              'id', 'userId', 'itemKey', 'itemName', 'category', 'mealMoment',
-              'referenceDateKey', 'predictionScore', 'predictionLevel', 'vote',
-              'createdAt', 'updatedAt'
-            ])
+          return data.keys().hasAll(['id', 'userId', 'itemKey', 'itemName', 'category', 'mealMoment', 'referenceDateKey', 'predictionScore', 'predictionLevel', 'vote', 'createdAt', 'updatedAt'])
+            && data.keys().hasOnly(['id', 'userId', 'itemKey', 'itemName', 'category', 'mealMoment', 'referenceDateKey', 'predictionScore', 'predictionLevel', 'vote', 'createdAt', 'updatedAt'])
             && data.id == feedbackId
             && isValidId(data.id)
             && data.userId == userId
@@ -152,30 +144,7 @@ service cloud.firestore {
             && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 120
             && data.category in ['food', 'drink']
             && data.mealMoment in ['breakfast', 'lunch', 'snack', 'dinner']
-            && data.referenceDateKey is string && data.referenceDateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
-        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
-        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
-        allow create: if isValidId(userId)
-          && isValidId(itemId)
-          && isOwner(userId)
-          && isValidCustomItem(incoming(), userId, itemId)
-          && incoming().createdAt == request.time;
-        allow update: if isValidId(userId)
-          && isValidId(itemId)
-          && isOwner(userId)
-          && isValidCustomItem(incoming(), userId, itemId)
-          && incoming().id == existing().id
-          && incoming().userId == existing().userId
-          && incoming().createdAt == existing().createdAt
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'category', 'unitLabel', 'defaultWeightPerUnit', 'kcalPer100', 'updatedAt'
-          ]);
-        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
-      }
-    }
-  }
-}
-)
+            && data.referenceDateKey is string && data.referenceDateKey.size() == 10
             && data.predictionScore is number && data.predictionScore >= 0 && data.predictionScore <= 100
             && data.predictionLevel in ['strong', 'moderate', 'low']
             && data.vote in ['relevant', 'irrelevant']
@@ -183,26 +152,14 @@ service cloud.firestore {
             && data.updatedAt is timestamp
             && data.updatedAt == request.time;
         }
-
         allow get: if isValidId(userId) && isValidId(feedbackId) && isOwner(userId);
         allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
-        allow create: if isValidId(userId)
-          && isValidId(feedbackId)
-          && isOwner(userId)
-          && isValidSuggestionFeedback(incoming())
-          && incoming().createdAt == request.time;
-        allow update: if isValidId(userId)
-          && isValidId(feedbackId)
-          && isOwner(userId)
-          && isValidSuggestionFeedback(incoming())
-          && incoming().id == existing().id
-          && incoming().userId == existing().userId
-          && incoming().itemKey == existing().itemKey
-          && incoming().itemName == existing().itemName
-          && incoming().category == existing().category
-          && incoming().mealMoment == existing().mealMoment
-          && incoming().referenceDateKey == existing().referenceDateKey
-          && incoming().createdAt == existing().createdAt
+        allow create: if isValidId(userId) && isValidId(feedbackId) && isOwner(userId) && isValidSuggestionFeedback(incoming()) && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(feedbackId) && isOwner(userId) && isValidSuggestionFeedback(incoming())
+          && incoming().id == existing().id && incoming().userId == existing().userId
+          && incoming().itemKey == existing().itemKey && incoming().itemName == existing().itemName
+          && incoming().category == existing().category && incoming().mealMoment == existing().mealMoment
+          && incoming().referenceDateKey == existing().referenceDateKey && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly(['predictionScore', 'predictionLevel', 'vote', 'updatedAt']);
         allow delete: if isValidId(userId) && isValidId(feedbackId) && isOwner(userId);
       }
