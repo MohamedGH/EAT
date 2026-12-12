@@ -25,6 +25,8 @@ interface EntryComposerProps {
   editingEntry?: IntakeEntry | null;
   prefillItem?: CatalogItem | null;
   prefillQuantity?: number;
+  prefillWeightMode?: WeightMode;
+  prefillManualWeight?: number;
   returnFocusTarget?: HTMLElement | null;
   onSubmit: (payload: NewEntryPayload, editingId?: string) => Promise<string | null>;
 }
@@ -43,6 +45,8 @@ export function EntryComposer({
   editingEntry,
   prefillItem,
   prefillQuantity = 1,
+  prefillWeightMode = 'auto',
+  prefillManualWeight = 100,
   returnFocusTarget,
   onSubmit,
 }: EntryComposerProps) {
@@ -88,6 +92,10 @@ export function EntryComposer({
 
     if (prefillItem) {
       applyCatalogItem(prefillItem, prefillQuantity);
+      if (prefillWeightMode === 'manual') {
+        setWeightMode('manual');
+        setManualWeight(String(prefillManualWeight));
+      }
       setDateKey(defaultDateKey);
       setTimeStr(getCurrentTimeStr());
       setErrorMsg(null);
@@ -97,7 +105,7 @@ export function EntryComposer({
     setDateKey(defaultDateKey);
     setTimeStr(getCurrentTimeStr());
     setQuantity('1');
-  }, [editingEntry, prefillItem, prefillQuantity, defaultDateKey]);
+  }, [editingEntry, prefillItem, prefillQuantity, prefillWeightMode, prefillManualWeight, defaultDateKey]);
 
   useLayoutEffect(() => {
     if (mode !== 'modal' || !isOpen) return;
