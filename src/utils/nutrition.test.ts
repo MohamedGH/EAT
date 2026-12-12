@@ -9,6 +9,7 @@ import {
   exportEntriesToCsv,
   getDefaultMealMomentForHour,
   getQuickAddSuggestions,
+  getSuggestionFeedbackId,
   summarizeDay,
   validateCustomItemInput,
   validateEntryInput,
@@ -320,4 +321,12 @@ test('quick-add ranks recent habits for the selected weekday and excludes future
     'A historical journal date must not include entries recorded later.');
   assert.ok(historical.every((item) => item.name !== 'Céréales futures'));
   assert.equal(historical[0].name, 'Pain complet');
+});
+
+test('suggestion feedback IDs are deterministic and scoped to item, meal and date', () => {
+  const first = getSuggestionFeedbackId('entry_123', 'breakfast', '2026-12-12');
+  assert.equal(first, getSuggestionFeedbackId('entry_123', 'breakfast', '2026-12-12'));
+  assert.notEqual(first, getSuggestionFeedbackId('entry_123', 'lunch', '2026-12-12'));
+  assert.notEqual(first, getSuggestionFeedbackId('entry_123', 'breakfast', '2026-12-13'));
+  assert.match(first, /^feedback_[a-z0-9]+$/);
 });
