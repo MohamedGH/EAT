@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
 import { formatFullFrenchDate, formatLocalDateKey, getQuickAddSuggestions, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
