@@ -360,6 +360,7 @@ async function testDesktop(browser) {
     const selectedName = await quickAddDialog.locator('#entry-name-modal').inputValue();
     assert.ok(selectedName.length > 0, 'Choosing a catalogue item should prefill the entry name.');
     await quickAddDialog.locator('#entry-qty-modal').fill('2');
+    await quickAddDialog.locator('details').filter({ hasText: 'Ajuster les détails' }).locator('summary').click();
     await quickAddDialog.getByRole('button', { name: 'Saisie manuelle' }).click();
     await quickAddDialog.locator('#entry-manual-weight-modal').fill('7777');
 
@@ -411,6 +412,7 @@ async function testDesktop(browser) {
     await reusedEntryDialog.waitFor({ state: 'visible' });
     assert.equal(await reusedEntryDialog.locator('#entry-qty-modal').inputValue(), '2',
       'Quick-add should reuse the quantity from the most recent matching entry.');
+    await reusedEntryDialog.locator('details').filter({ hasText: 'Ajuster les détails' }).locator('summary').click();
     assert.equal(await reusedEntryDialog.locator('#entry-manual-weight-modal').inputValue(), '7777',
       'Quick-add should reuse the exact manually entered total weight.');
     assert.equal(await reusedEntryDialog.getByRole('button', { name: 'Saisie manuelle' }).getAttribute('aria-pressed'), 'true',
