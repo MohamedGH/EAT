@@ -3,7 +3,7 @@ import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-reac
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
 import type { CatalogItem, IntakeEntry, MealMoment, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
-import { formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
+import { formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, MEAL_MOMENT_LABELS, formatShortFrenchDay, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
@@ -35,6 +35,11 @@ const DEFAULT_UX_DISPLAY_SETTINGS: UXDisplaySettings = {
   trendIndicators: { avgCalories: true, avgHydration: true, trackedDays: true, recordedEntries: true },
   trendIndicatorOrder: ['avgCalories', 'avgHydration', 'trackedDays', 'recordedEntries'],
 };
+
+function formatWeekday(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(new Date(year, month - 1, day));
+}
 
 function getInitialUxProfile(): UXProfile {
   try {
@@ -188,8 +193,8 @@ export default function App() {
     [entries, selectedDate, settings]
   );
   const quickItems = useMemo(
-    () => getQuickAddSuggestions(entries, fullCatalog, quickAddMode, quickAddMoment),
-    [entries, fullCatalog, quickAddMode, quickAddMoment]
+    () => getQuickAddSuggestions(entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate),
+    [entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate]
   );
 
   if (!authReady) {
@@ -419,11 +424,11 @@ export default function App() {
                       ))}
                     </div>
                     <p className="text-[10px] leading-4 text-slate-500" data-testid="quick-add-context">
-                      {quickItems.some((item) => item.isContextual)
-                        ? `Habitudes observées pour ${MEAL_MOMENT_LABELS[quickAddMoment].toLocaleLowerCase('fr-FR')}.`
-                        : quickItems.some((item) => item.usageCount > 0)
-                          ? `Pas encore d’habitudes pour ${MEAL_MOMENT_LABELS[quickAddMoment].toLocaleLowerCase('fr-FR')} : vos habitudes générales sont proposées.`
-                          : 'Suggestions de départ : vos raccourcis se personnaliseront avec vos prises.'}
+                      {quickItems.some((item) => item.historyScope === 'meal')
+                        ? `Habitudes de ${MEAL_MOMENT_LABELS[quickAddMoment].toLocaleLowerCase('fr-FR')} pour le ${formatWeekday(selectedDate)}.`
+                        : quickItems.some((item) => item.historyScope === 'general')
+                          ? `Pas d’habitude récente pour ce moment : vos habitudes générales sont proposées pour le ${formatWeekday(selectedDate)}.`
+                          : 'Aucune prise personnelle avant cette date : les suggestions de départ vous aident à commencer.'}
                     </p>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-2">
@@ -442,9 +447,14 @@ export default function App() {
                         <span className="block truncate text-xs font-bold text-slate-800">{item.name}</span>
                         <span data-ux-display="detailed" className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
                         <span className="mt-1 block truncate text-[9px] font-semibold text-emerald-800/80">
-                          {item.usageCount > 0
-                            ? item.activeDays + ' jour(s) · ' + item.usageCount + ' prise(s)'
-                            : 'Suggestion de départ'}
+                          {item.historyScope === 'starter'
+                            ? 'Suggestion de départ'
+                            : item.recentDays > 0
+                              ? `${item.recentDays} j / 42 · ${item.usageCount} prise(s)`
+                              : `${item.activeDays} j d’historique · ${item.usageCount} prise(s)`}
+                          {item.historyScope === 'meal' && item.weekdayDays > 1
+                            ? ` · ${item.weekdayDays} fois le ${formatWeekday(selectedDate)}`
+                            : ''}
                         </span>
                       </button>
                     ))}
