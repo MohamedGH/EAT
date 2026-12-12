@@ -456,6 +456,14 @@ export default function App() {
                             ? ` · ${item.weekdayDays} fois le ${formatWeekday(selectedDate)}`
                             : ''}
                         </span>
+                        <span
+                          data-testid="quick-add-prediction"
+                          className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold ${item.predictionLevel === 'strong' ? 'bg-emerald-100 text-emerald-800' : item.predictionLevel === 'moderate' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'}`}
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          {item.predictionLevel === 'strong' ? 'Signal fort' : item.predictionLevel === 'moderate' ? 'Signal modéré' : 'À confirmer'} · {item.predictionScore}/100
+                        </span>
+                        <span className="mt-1 block text-[9px] leading-4 text-slate-500">{item.predictionReason}</span>
                       </button>
                     ))}
                   </div>
