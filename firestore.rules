@@ -206,7 +206,6 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['predictionScore', 'predictionLevel', 'vote', 'updatedAt']);
         allow delete: if isValidId(userId) && isValidId(feedbackId) && isOwner(userId);
       }
-
       match /customItems/{itemId} {
         allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
         allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
