@@ -222,17 +222,12 @@ export function useNutritionStore() {
     writeLocalJson(STORAGE_SETTINGS_KEY, settings);
   }, [authReady, user, settings]);
 
-  // Keep feedback local while signed out; authenticated feedback is synchronized per account.
-  useEffect(() => {
-    if (!authReady || user) return;
-    writeLocalJson(STORAGE_SUGGESTION_FEEDBACK_KEY, suggestionFeedback);
-  }, [authReady, user, suggestionFeedback]);
-
   // Subscribe to the newest page; older pages are loaded explicitly on demand.
   useEffect(() => {
     if (!authReady || !user) return;
 
     const uid = user.uid;
+    setSuggestionFeedbackState([]);
     const entriesPath = `users/${uid}/entries`;
     setLoadingCloud(true);
     setOlderEntries([]);
@@ -759,6 +754,7 @@ export function useNutritionStore() {
     setActionError(null);
     try {
       await signOutAccount();
+      setSuggestionFeedbackState(readLocalJson<SuggestionFeedback[]>(STORAGE_SUGGESTION_FEEDBACK_KEY, []));
       setEntries(readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []));
       setOlderEntries([]);
       setCustomItems(readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, []));
