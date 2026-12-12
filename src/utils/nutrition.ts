@@ -74,7 +74,9 @@ export function getQuickAddSuggestions(
       name: latest.name,
       category: latest.category,
       unitLabel: latest.unitLabel,
-      defaultWeightPerUnit: latest.unitWeight,
+      defaultWeightPerUnit: latest.weightMode === 'manual' && latest.quantity > 0
+        ? latest.totalWeight / latest.quantity
+        : latest.unitWeight,
       kcalPer100: latest.kcalPer100,
     };
     return {
