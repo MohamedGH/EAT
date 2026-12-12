@@ -280,13 +280,9 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
               <div
                 key={key}
                 draggable
-                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'calories'); event.dataTransfer.effectAllowed = 'move'; }}
+                onDragStart={(event) => { event.dataTransfer.setData('text/plain', key); event.dataTransfer.effectAllowed = 'move'; }}
                 onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => { event.preventDefault(); onReorder('trendChartOrder', event.dataTransfer.getData('text/plain') as UXTrendChart, 'calories'); }}
-                draggable
-                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'hydration'); event.dataTransfer.effectAllowed = 'move'; }}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => { event.preventDefault(); onReorder('trendChartOrder', event.dataTransfer.getData('text/plain') as UXTrendChart, 'hydration'); }}
+                onDrop={(event) => { event.preventDefault(); onReorder('trendChartOrder', event.dataTransfer.getData('text/plain') as UXTrendChart, key); }}
                 data-custom-order={`trend-chart-${key}`}
                 style={{ order: index }}
                 className={`min-w-0 ${uxDisplaySettings.trendCharts.calories && uxDisplaySettings.trendCharts.hydration
@@ -302,13 +298,9 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
               <div
                 key={key}
                 draggable
-                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'frequentItems'); event.dataTransfer.effectAllowed = 'move'; }}
+                onDragStart={(event) => { event.dataTransfer.setData('text/plain', key); event.dataTransfer.effectAllowed = 'move'; }}
                 onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => { event.preventDefault(); onReorder('trendCardOrder', event.dataTransfer.getData('text/plain') as UXTrendCard, 'frequentItems'); }}
-                draggable
-                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'goalSummary'); event.dataTransfer.effectAllowed = 'move'; }}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => { event.preventDefault(); onReorder('trendCardOrder', event.dataTransfer.getData('text/plain') as UXTrendCard, 'goalSummary'); }}
+                onDrop={(event) => { event.preventDefault(); onReorder('trendCardOrder', event.dataTransfer.getData('text/plain') as UXTrendCard, key); }}
                 data-custom-order={`trend-card-${key}`}
                 style={{ order: uxDisplaySettings.trendChartOrder.length + index }}
                 className={`min-w-0 ${uxDisplaySettings.trendCards.frequentItems && uxDisplaySettings.trendCards.goalSummary
