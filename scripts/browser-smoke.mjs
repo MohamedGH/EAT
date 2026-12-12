@@ -407,7 +407,12 @@ async function testDesktop(browser) {
     const quickSuggestions = page.locator('[data-testid="quick-add-suggestion"]');
     await page.getByRole('button', { name: 'Déjeuner', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: 'Déjeuner', exact: true }).getAttribute('aria-pressed'), 'true');
-    await page.getByTestId('quick-add-context').getByText(/Habitudes observées pour déjeuner/).waitFor({ state: 'visible' });
+    const selectedJournalDate = await page.getByLabel('Choisir une autre date').inputValue();
+    const selectedWeekday = await page.evaluate((dateKey) => {
+      const [year, month, day] = dateKey.split('-').map(Number);
+      return new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(new Date(year, month - 1, day));
+    }, selectedJournalDate);
+    await page.getByTestId('quick-add-context').getByText(new RegExp(`Habitudes de déjeuner pour le ${selectedWeekday}`)).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Récents', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: 'Récents', exact: true }).getAttribute('aria-pressed'), 'true');
     const recentSuggestion = quickSuggestions.filter({ hasText: selectedName }).first();
@@ -430,6 +435,19 @@ async function testDesktop(browser) {
     await page.getByRole('button', { name: 'Fréquents', exact: true }).click();
     await quickSuggestions.filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
     assert.ok(await quickSuggestions.count() > 0, 'Personalized quick-add suggestions should be available.');
+
+    const previousDate = new Date(`${selectedJournalDate}T12:00:00`);
+    previousDate.setDate(previousDate.getDate() - 1);
+    const previousDateKey = [
+      previousDate.getFullYear(),
+      String(previousDate.getMonth() + 1).padStart(2, '0'),
+      String(previousDate.getDate()).padStart(2, '0'),
+    ].join('-');
+    const journalDateInput = page.getByLabel('Choisir une autre date');
+    await journalDateInput.fill(previousDateKey);
+    await page.getByTestId('quick-add-context').getByText(/Aucune prise personnelle avant cette date/).waitFor({ state: 'visible' });
+    await journalDateInput.fill(selectedJournalDate);
+    await page.getByTestId('quick-add-context').getByText(new RegExp(`Habitudes de déjeuner pour le ${selectedWeekday}`)).waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Journal desktop après ajout');
 
     assert.deepEqual(pageErrors, [], 'The desktop flow should not trigger uncaught JavaScript errors.');
