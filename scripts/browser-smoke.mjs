@@ -363,6 +363,8 @@ async function testDesktop(browser) {
     await quickAddDialog.locator('details').filter({ hasText: 'Ajuster les détails' }).locator('summary').click();
     await quickAddDialog.getByRole('button', { name: 'Saisie manuelle' }).click();
     await quickAddDialog.locator('#entry-manual-weight-modal').fill('7777');
+    await quickAddDialog.locator('details').filter({ hasText: 'Date et moment du repas' }).locator('summary').click();
+    await quickAddDialog.locator('#entry-moment-modal').selectOption('lunch');
 
     const formValidity = await quickAddDialog.locator('form').evaluate((form) => ({
       valid: form.checkValidity(),
@@ -403,6 +405,9 @@ async function testDesktop(browser) {
     await nav.getByRole('button', { name: 'Journal' }).click();
     await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
     const quickSuggestions = page.locator('[data-testid="quick-add-suggestion"]');
+    await page.getByRole('button', { name: 'Déjeuner', exact: true }).click();
+    assert.equal(await page.getByRole('button', { name: 'Déjeuner', exact: true }).getAttribute('aria-pressed'), 'true');
+    await page.getByTestId('quick-add-context').getByText(/Habitudes observées pour déjeuner/).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Récents', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: 'Récents', exact: true }).getAttribute('aria-pressed'), 'true');
     const recentSuggestion = quickSuggestions.filter({ hasText: selectedName }).first();
@@ -412,6 +417,9 @@ async function testDesktop(browser) {
     await reusedEntryDialog.waitFor({ state: 'visible' });
     assert.equal(await reusedEntryDialog.locator('#entry-qty-modal').inputValue(), '2',
       'Quick-add should reuse the quantity from the most recent matching entry.');
+    await reusedEntryDialog.locator('details').filter({ hasText: 'Date et moment du repas' }).locator('summary').click();
+    assert.equal(await reusedEntryDialog.locator('#entry-moment-modal').inputValue(), 'lunch',
+      'Quick-add should preserve the selected meal moment.');
     await reusedEntryDialog.locator('details').filter({ hasText: 'Ajuster les détails' }).locator('summary').click();
     assert.equal(await reusedEntryDialog.locator('#entry-manual-weight-modal').inputValue(), '7777',
       'Quick-add should reuse the exact manually entered total weight.');
