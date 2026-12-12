@@ -24,6 +24,7 @@ interface EntryComposerProps {
   defaultDateKey: string;
   editingEntry?: IntakeEntry | null;
   prefillItem?: CatalogItem | null;
+  prefillQuantity?: number;
   returnFocusTarget?: HTMLElement | null;
   onSubmit: (payload: NewEntryPayload, editingId?: string) => Promise<string | null>;
 }
@@ -41,6 +42,7 @@ export function EntryComposer({
   defaultDateKey,
   editingEntry,
   prefillItem,
+  prefillQuantity = 1,
   returnFocusTarget,
   onSubmit,
 }: EntryComposerProps) {
@@ -85,17 +87,17 @@ export function EntryComposer({
     }
 
     if (prefillItem) {
-      applyCatalogItem(prefillItem, 1);
+      applyCatalogItem(prefillItem, prefillQuantity);
       setDateKey(defaultDateKey);
       setTimeStr(getCurrentTimeStr());
-      setQuantity('1');
       setErrorMsg(null);
       return;
     }
 
     setDateKey(defaultDateKey);
     setTimeStr(getCurrentTimeStr());
-  }, [editingEntry, prefillItem, defaultDateKey]);
+    setQuantity('1');
+  }, [editingEntry, prefillItem, prefillQuantity, defaultDateKey]);
 
   useLayoutEffect(() => {
     if (mode !== 'modal' || !isOpen) return;
@@ -201,6 +203,7 @@ export function EntryComposer({
 
   function applyCatalogItem(item: CatalogItem, qty = parsedQty || 1) {
     setCategory(item.category);
+    setQuantity(String(qty));
     setName(item.name);
     setUnitLabel(item.unitLabel);
     setUnitWeight(String(item.defaultWeightPerUnit));
