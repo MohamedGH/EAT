@@ -11,6 +11,7 @@ import type {
 
 export interface QuickAddSuggestion extends CatalogItem {
   usageCount: number;
+  suggestedQuantity: number;
   lastUsedDateKey: string;
   lastUsedTimeStr: string;
 }
@@ -52,6 +53,7 @@ export function getQuickAddSuggestions(
     return (defaults.length ? defaults : catalog.slice(0, 4)).map((item) => ({
       ...item,
       usageCount: 0,
+      suggestedQuantity: 1,
       lastUsedDateKey: '',
       lastUsedTimeStr: '',
     }));
@@ -81,6 +83,7 @@ export function getQuickAddSuggestions(
     return {
       ...(catalogItem ?? fallbackItem),
       usageCount: count,
+      suggestedQuantity: latest.quantity,
       lastUsedDateKey: latest.dateKey,
       lastUsedTimeStr: latest.timeStr,
     };
