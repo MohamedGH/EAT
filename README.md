@@ -1,6 +1,6 @@
 # CarnetCal (EAT)
 
-CarnetCal est une application React de suivi alimentaire et hydrique. Elle permet de tenir un journal daté, calculer les apports à partir des quantités, gérer un catalogue personnel, consulter les tendances et synchroniser les données avec Firebase. Quatre profils d’interface (Essentiel, Accompagné, Détaillé et Personnalisé) permettent d’adapter la présentation. Le profil Personnalisé règle séparément l’affichage et l’ordre des cartes du journal, des cartes d’analyse, des graphiques et des indicateurs. Les éléments peuvent être déplacés par glisser-déposer ou avec les commandes accessibles Monter/Descendre ; les préférences sont conservées localement, sans modifier les données nutritionnelles ni les objectifs.
+CarnetCal est une application React de suivi alimentaire et hydrique. Elle permet de tenir un journal daté, calculer les apports à partir des quantités, gérer un catalogue personnel, consulter les tendances et synchroniser les données avec Firebase. Quatre profils d’interface (Essentiel, Accompagné, Détaillé et Personnalisé) permettent d’adapter la présentation. Le profil Personnalisé règle séparément l’affichage et l’ordre des cartes du journal, des cartes d’analyse, des graphiques et des indicateurs. Le bloc Ajout rapide propose automatiquement les quatre prises personnelles les plus fréquentes ou les plus récentes ; il reprend leur quantité, leur unité et leurs paramètres nutritionnels, y compris les derniers poids saisis manuellement. Les éléments peuvent être déplacés par glisser-déposer ou avec les commandes accessibles Monter/Descendre ; les préférences sont conservées localement, sans modifier les données nutritionnelles ni les objectifs.
 
 ## Stack
 
@@ -26,7 +26,7 @@ bun run test
 bun run build
 ```
 
-Les tests de navigateur automatisent les parcours principaux sur Chromium, sur mobile, tablette et ordinateur. Ils vérifient les noms accessibles des contrôles, le focus de la fenêtre modale, les quatre profils d’interface, la persistance des réglages personnalisés, le masquage indépendant et le réordonnancement des cartes, graphiques et indicateurs, ainsi que les navigations principales et les débordements horizontaux :
+Les tests de navigateur automatisent les parcours principaux sur Chromium, sur mobile, tablette et ordinateur. Ils vérifient les noms accessibles des contrôles, le focus de la fenêtre modale, les quatre profils d’interface, la persistance des réglages personnalisés, le masquage indépendant et le réordonnancement des cartes, graphiques et indicateurs, ainsi que les suggestions personnalisées d’ajout rapide, la réutilisation de la quantité et les navigations principales et les débordements horizontaux :
 
 ```bash
 npm install --no-save --package-lock=false playwright
