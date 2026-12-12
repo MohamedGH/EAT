@@ -175,3 +175,51 @@ test('exportEntriesToCsv generates valid CSV header and rows', () => {
   assert.equal(lines.length, 3);
   assert.ok(lines[0].startsWith('Date,Heure,Moment,Type,Nom'));
 });
+
+
+test('quick-add suggestions rank personal items by frequency or recency', async () => {
+  const { getQuickAddSuggestions } = await import('./nutrition');
+  const makeEntry = (id: string, name: string, dateKey: string, timeStr: string, category: 'food' | 'drink' = 'food') => ({
+    id,
+    name,
+    category,
+    mealMoment: 'lunch' as const,
+    dateKey,
+    timeStr,
+    quantity: 1,
+    unitLabel: category === 'drink' ? 'verre' : 'portion',
+    unitWeight: 180,
+    weightMode: 'auto' as const,
+    totalWeight: 180,
+    kcalPer100: 100,
+    totalCalories: 180,
+  });
+  const entries = [
+    makeEntry('seed_1', 'Eau plate', '2026-12-12', '09:00', 'drink'),
+    makeEntry('entry_1', 'Pomme', '2026-12-10', '08:00'),
+    makeEntry('entry_2', 'Soupe maison', '2026-12-12', '12:00'),
+    makeEntry('entry_3', 'pomme', '2026-12-11', '08:00'),
+  ];
+
+  const frequent = getQuickAddSuggestions(entries, [], 'frequent');
+  assert.equal(frequent[0].name, 'Pomme');
+  assert.equal(frequent[0].usageCount, 2);
+  assert.equal(frequent[0].unitLabel, 'portion');
+  assert.equal(frequent[0].id, 'history_entry_3');
+
+  const recent = getQuickAddSuggestions(entries, [], 'recent');
+  assert.equal(recent[0].name, 'Soupe maison');
+  assert.equal(recent[0].lastUsedDateKey, '2026-12-12');
+  assert.equal(recent[1].name, 'pomme');
+});
+
+test('quick-add falls back to starter choices when there is no personal history', async () => {
+  const { getQuickAddSuggestions } = await import('./nutrition');
+  const catalog = [
+    { id: 'cat_eau_plate', name: 'Eau plate', category: 'drink' as const, unitLabel: 'verre', defaultWeightPerUnit: 250, kcalPer100: 0 },
+    { id: 'cat_pomme', name: 'Pomme', category: 'food' as const, unitLabel: 'pièce', defaultWeightPerUnit: 150, kcalPer100: 52 },
+  ];
+  const suggestions = getQuickAddSuggestions([], catalog);
+  assert.deepEqual(suggestions.map((item) => item.name), ['Eau plate', 'Pomme']);
+  assert.ok(suggestions.every((item) => item.usageCount === 0));
+});
