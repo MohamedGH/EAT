@@ -26,7 +26,7 @@ bun run test
 bun run build
 ```
 
-Les tests de navigateur automatisent les parcours principaux sur Chromium, sur mobile, tablette et ordinateur. Ils vérifient les noms accessibles des contrôles, le focus de la fenêtre modale, les quatre profils d’interface, la persistance des réglages personnalisés, le masquage indépendant et le réordonnancement des cartes, graphiques et indicateurs, ainsi que les suggestions contextuelles par moment du repas, leur classement par jours distincts, la réutilisation de la quantité, du poids manuel et du moment choisi, et les navigations principales et les débordements horizontaux :
+Les tests de navigateur automatisent les parcours principaux sur Chromium, sur mobile, tablette et ordinateur. Ils vérifient les noms accessibles des contrôles, le focus de la fenêtre modale, les quatre profils d’interface, la persistance des réglages personnalisés, le masquage indépendant et le réordonnancement des cartes, graphiques et indicateurs, ainsi que les suggestions contextuelles par moment du repas, leur classement sur six semaines et par jour de semaine, l’exclusion des prises futures lors de la consultation d’une date passée, la réutilisation de la quantité, du poids manuel et du moment choisi, et les navigations principales et les débordements horizontaux :
 
 ```bash
 npm install --no-save --package-lock=false playwright
