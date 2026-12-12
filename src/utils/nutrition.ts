@@ -9,6 +9,84 @@ import type {
   WeightMode,
 } from '../types/nutrition';
 
+export interface QuickAddSuggestion extends CatalogItem {
+  usageCount: number;
+  lastUsedDateKey: string;
+  lastUsedTimeStr: string;
+}
+
+export type QuickAddMode = 'frequent' | 'recent';
+
+/**
+ * Builds personalized quick-add suggestions from real user entries.
+ * Seed/demo rows are deliberately ignored so onboarding examples do not
+ * become misleading personal habits.
+ */
+export function getQuickAddSuggestions(
+  entries: IntakeEntry[],
+  catalog: CatalogItem[],
+  mode: QuickAddMode = 'frequent'
+): QuickAddSuggestion[] {
+  const groups = new Map<string, { count: number; latest: IntakeEntry }>();
+
+  for (const entry of entries) {
+    if (!entry || entry.id.startsWith('seed_') || !entry.name.trim()) continue;
+    const normalizedName = entry.name.trim().toLocaleLowerCase('fr-FR');
+    const key = `${entry.category}: ${normalizedName}`;
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, { count: 1, latest: entry });
+      continue;
+    }
+    current.count += 1;
+    if (`${entry.dateKey}T${entry.timeStr}` > `${current.latest.dateKey}T${current.latest.timeStr}`) {
+      current.latest = entry;
+    }
+  }
+
+  if (groups.size === 0) {
+    const preferredIds = ['cat_eau_plate', 'cat_pomme', 'cat_cafe_noir', 'cat_banane'];
+    const defaults = preferredIds
+      .map((id) => catalog.find((item) => item.id === id))
+      .filter((item): item is CatalogItem => Boolean(item));
+    return (defaults.length ? defaults : catalog.slice(0, 4)).map((item) => ({
+      ...item,
+      usageCount: 0,
+      lastUsedDateKey: '',
+      lastUsedTimeStr: '',
+    }));
+  }
+
+  const ranked = [...groups.values()].sort((left, right) => {
+    const leftLastUsed = `${left.latest.dateKey}T${left.latest.timeStr}`;
+    const rightLastUsed = `${right.latest.dateKey}T${right.latest.timeStr}`;
+    if (mode === 'recent') return rightLastUsed.localeCompare(leftLastUsed);
+    return right.count - left.count || rightLastUsed.localeCompare(leftLastUsed);
+  });
+
+  return ranked.slice(0, 4).map(({ count, latest }) => {
+    const normalizedName = latest.name.trim().toLocaleLowerCase('fr-FR');
+    const catalogItem = catalog.find((item) =>
+      item.category === latest.category
+      && item.name.trim().toLocaleLowerCase('fr-FR') === normalizedName
+    );
+    const fallbackItem: CatalogItem = {
+      id: `history_${latest.id}`,
+      name: latest.name,
+      category: latest.category,
+      unitLabel: latest.unitLabel,
+      defaultWeightPerUnit: latest.unitWeight,
+      kcalPer100: latest.kcalPer100,
+    };
+    return {
+      ...(catalogItem ?? fallbackItem),
+      usageCount: count,
+      lastUsedDateKey: latest.dateKey,
+      lastUsedTimeStr: latest.timeStr,
+    };
+  });
+}
+
 export const DEFAULT_SETTINGS: UserSettings = {
   dailyCalorieGoal: 2000,
   dailyHydrationGoalMl: 2000,
