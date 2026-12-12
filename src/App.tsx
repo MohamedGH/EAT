@@ -132,6 +132,7 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<IntakeEntry | null>(null);
   const [prefillItem, setPrefillItem] = useState<CatalogItem | null>(null);
+  const [prefillQuantity, setPrefillQuantity] = useState(1);
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const {
@@ -193,6 +194,7 @@ export default function App() {
     );
     setEditingEntry(null);
     setPrefillItem(null);
+    setPrefillQuantity(1);
     setModalOpen(true);
   };
 
@@ -205,12 +207,13 @@ export default function App() {
     setModalOpen(true);
   };
 
-  const handleQuickAddFromCatalog = (item: CatalogItem, trigger?: HTMLElement) => {
+  const handleQuickAddFromCatalog = (item: CatalogItem, trigger?: HTMLElement, initialQuantity = 1) => {
     modalReturnFocusRef.current = trigger ?? (
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     );
     setEditingEntry(null);
     setPrefillItem(item);
+    setPrefillQuantity(initialQuantity);
     setActiveTab('journal');
     setModalOpen(true);
   };
@@ -358,7 +361,7 @@ export default function App() {
                         key={item.id}
                         type="button"
                         data-testid="quick-add-suggestion"
-                        onClick={() => handleQuickAddFromCatalog(item)}
+                        onClick={() => handleQuickAddFromCatalog(item, undefined, item.suggestedQuantity)}
                         aria-label={`Ajouter ${item.name} au journal`}
                         className="group min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/70"
                       >
@@ -461,11 +464,13 @@ export default function App() {
               setModalOpen(false);
               setEditingEntry(null);
               setPrefillItem(null);
+              setPrefillQuantity(1);
             }}
             catalog={fullCatalog}
             defaultDateKey={selectedDate}
             editingEntry={editingEntry}
             prefillItem={prefillItem}
+            prefillQuantity={prefillQuantity}
             returnFocusTarget={modalReturnFocusRef.current}
             onSubmit={handleSubmitEntry}
           />
