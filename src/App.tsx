@@ -3,7 +3,7 @@ import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles } from 'lucide-reac
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
 import type { CatalogItem, IntakeEntry, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
-import { formatLocalDateKey, summarizeDay } from './utils/nutrition';
+import { formatFullFrenchDate, formatLocalDateKey, getQuickAddSuggestions, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
@@ -93,6 +93,7 @@ export default function App() {
   const [uxProfile, setUxProfile] = useState<UXProfile>(getInitialUxProfile);
   const [uxDisplaySettings, setUxDisplaySettings] = useState<UXDisplaySettings>(getInitialUxDisplaySettings);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
+  const [quickAddMode, setQuickAddMode] = useState<'frequent' | 'recent'>('frequent');
 
   const handleUxProfileChange = (profile: UXProfile) => {
     setUxProfile(profile);
@@ -162,12 +163,10 @@ export default function App() {
     () => summarizeDay(entries, selectedDate, settings),
     [entries, selectedDate, settings]
   );
-  const quickItems = useMemo(() => {
-    const preferredIds = ['cat_eau_plate', 'cat_pomme', 'cat_cafe_noir', 'cat_banane'];
-    return preferredIds
-      .map((id) => fullCatalog.find((item) => item.id === id))
-      .filter((item): item is CatalogItem => Boolean(item));
-  }, [fullCatalog]);
+  const quickItems = useMemo(
+    () => getQuickAddSuggestions(entries, fullCatalog, quickAddMode),
+    [entries, fullCatalog, quickAddMode]
+  );
 
   if (!authReady) {
     return (
@@ -338,21 +337,29 @@ export default function App() {
 
                 {activeUxDisplaySettings.journalCards.quickAdd && (
                 <section draggable={uxProfile === 'custom'} onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'quickAdd'); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={(event) => { if (uxProfile === 'custom') event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); if (uxProfile === 'custom') handleDashboardReorder('journalCardOrder', event.dataTransfer.getData('text/plain') as UXJournalSidebarCard, 'quickAdd'); }} data-custom-order="journal-quickAdd" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('quickAdd') }} className="surface-card p-5 sm:p-5">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="font-display text-sm font-bold text-slate-900">Ajout rapide</h2>
-                      <p className="mt-1 text-xs text-slate-500">Vos repères les plus pratiques</p>
+                      <p className="mt-1 text-xs text-slate-500">Vos habitudes, prêtes à être réutilisées</p>
                     </div>
-                    <button type="button" onClick={() => setActiveTab('catalog')} className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:text-emerald-950">
-                      Catalogue <ArrowRight className="h-3 w-3" />
-                    </button>
+                    <div className="flex items-center justify-between gap-2 sm:justify-end">
+                      <div className="inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Trier les suggestions rapides">
+                        <button type="button" aria-pressed={quickAddMode === 'frequent'} onClick={() => setQuickAddMode('frequent')} className={`min-h-8 rounded-lg px-3 text-[10px] font-bold transition ${quickAddMode === 'frequent' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>Fréquents</button>
+                        <button type="button" aria-pressed={quickAddMode === 'recent'} onClick={() => setQuickAddMode('recent')} className={`min-h-8 rounded-lg px-3 text-[10px] font-bold transition ${quickAddMode === 'recent' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>Récents</button>
+                      </div>
+                      <button type="button" onClick={() => setActiveTab('catalog')} className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:text-emerald-950">
+                        Catalogue <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     {quickItems.map((item) => (
                       <button
                         key={item.id}
                         type="button"
+                        data-testid="quick-add-suggestion"
                         onClick={() => handleQuickAddFromCatalog(item)}
+                        aria-label={`Ajouter ${item.name} au journal`}
                         className="group min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50/70"
                       >
                         <span className={`mb-2 flex h-8 w-8 items-center justify-center rounded-xl ${item.category === 'drink' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-800'}`}>
@@ -360,6 +367,13 @@ export default function App() {
                         </span>
                         <span className="block truncate text-xs font-bold text-slate-800">{item.name}</span>
                         <span data-ux-display="detailed" className="mt-1 block text-[10px] text-slate-500">{item.defaultWeightPerUnit} {item.category === 'drink' ? 'ml' : 'g'} · {item.kcalPer100} kcal/100</span>
+                        <span className="mt-1 block truncate text-[9px] font-semibold text-emerald-800/80">
+                          {item.usageCount > 0
+                            ? quickAddMode === 'frequent'
+                              ? `Ajouté ${item.usageCount} fois`
+                              : `Dernière prise · ${formatFullFrenchDate(item.lastUsedDateKey, todayKey)}`
+                            : 'Suggestion de départ'}
+                        </span>
                       </button>
                     ))}
                   </div>
