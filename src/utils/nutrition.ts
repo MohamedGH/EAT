@@ -12,7 +12,10 @@ import type {
 export interface QuickAddSuggestion extends CatalogItem {
   usageCount: number;
   activeDays: number;
+  recentDays: number;
+  weekdayDays: number;
   isContextual: boolean;
+  historyScope: 'meal' | 'general' | 'starter';
   suggestedQuantity: number;
   weightMode: WeightMode;
   manualWeight: number;
@@ -27,34 +30,59 @@ export type QuickAddMode = 'frequent' | 'recent';
  * Seed/demo rows are deliberately ignored so onboarding examples do not
  * become misleading personal habits.
  */
+function getWeekdayIndex(dateKey: string): number {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(year, month - 1, day).getDay();
+}
+
 export function getQuickAddSuggestions(
   entries: IntakeEntry[],
   catalog: CatalogItem[],
   mode: QuickAddMode = 'frequent',
-  mealMoment?: MealMoment
+  mealMoment?: MealMoment,
+  referenceDateKey: string = formatLocalDateKey(new Date())
 ): QuickAddSuggestion[] {
-  const personalEntries = entries.filter(
-    (entry) => entry && !entry.id.startsWith('seed_') && entry.name.trim()
+  // A selected historical date must never be influenced by entries recorded after it.
+  const historyEntries = entries.filter(
+    (entry) => entry && !entry.id.startsWith('seed_') && entry.name.trim() && entry.dateKey <= referenceDateKey
   );
+  const recentStart = shiftDateKey(referenceDateKey, -41);
+  const recentEntries = historyEntries.filter((entry) => entry.dateKey >= recentStart);
   const momentEntries = mealMoment
-    ? personalEntries.filter((entry) => entry.mealMoment === mealMoment)
-    : personalEntries;
-  // Fall back to the user's broader history when they have not logged this
-  // meal moment yet; starter items are only used when no personal history exists.
+    ? recentEntries.filter((entry) => entry.mealMoment === mealMoment)
+    : recentEntries;
+  // Prefer habits for this meal in the last six weeks. If none exist, use
+  // recent general habits, then older personal history before starter items.
   const isContextual = Boolean(mealMoment && momentEntries.length > 0);
-  const sourceEntries = isContextual ? momentEntries : personalEntries;
-  const groups = new Map<string, { count: number; days: Set<string>; latest: IntakeEntry }>();
+  const historyScope: QuickAddSuggestion['historyScope'] = isContextual
+    ? 'meal'
+    : recentEntries.length > 0 || historyEntries.length > 0 ? 'general' : 'starter';
+  const sourceEntries = momentEntries.length > 0
+    ? momentEntries
+    : recentEntries.length > 0 ? recentEntries : historyEntries;
+  const referenceWeekday = getWeekdayIndex(referenceDateKey);
+  const groups = new Map<string, { count: number; days: Set<string>; recentDays: Set<string>; weekdayDays: Set<string>; latest: IntakeEntry }>();
 
   for (const entry of sourceEntries) {
     const normalizedName = entry.name.trim().toLocaleLowerCase('fr-FR');
     const key = entry.category + ': ' + normalizedName;
     const current = groups.get(key);
+    const isRecent = entry.dateKey >= recentStart;
+    const isMatchingWeekday = getWeekdayIndex(entry.dateKey) === referenceWeekday;
     if (!current) {
-      groups.set(key, { count: 1, days: new Set([entry.dateKey]), latest: entry });
+      groups.set(key, {
+        count: 1,
+        days: new Set([entry.dateKey]),
+        recentDays: new Set(isRecent ? [entry.dateKey] : []),
+        weekdayDays: new Set(isMatchingWeekday ? [entry.dateKey] : []),
+        latest: entry,
+      });
       continue;
     }
     current.count += 1;
     current.days.add(entry.dateKey);
+    if (isRecent) current.recentDays.add(entry.dateKey);
+    if (isMatchingWeekday) current.weekdayDays.add(entry.dateKey);
     if ((entry.dateKey + 'T' + entry.timeStr) > (current.latest.dateKey + 'T' + current.latest.timeStr)) {
       current.latest = entry;
     }
@@ -69,7 +97,10 @@ export function getQuickAddSuggestions(
       ...item,
       usageCount: 0,
       activeDays: 0,
+      recentDays: 0,
+      weekdayDays: 0,
       isContextual: false,
+      historyScope: 'starter',
       suggestedQuantity: 1,
       weightMode: 'auto',
       manualWeight: item.defaultWeightPerUnit,
@@ -82,14 +113,15 @@ export function getQuickAddSuggestions(
     const leftLastUsed = left.latest.dateKey + 'T' + left.latest.timeStr;
     const rightLastUsed = right.latest.dateKey + 'T' + right.latest.timeStr;
     if (mode === 'recent') return rightLastUsed.localeCompare(leftLastUsed);
-    return right.days.size - left.days.size
+    return right.recentDays.size - left.recentDays.size
+      || right.weekdayDays.size - left.weekdayDays.size
+      || right.days.size - left.days.size
       || right.count - left.count
       || rightLastUsed.localeCompare(leftLastUsed);
   });
 
-  return ranked.slice(0, 4).map(({ count, days, latest }) => {
-    // Reuse the exact settings from the latest recorded intake, even when the
-    // catalogue item has since been edited or removed.
+  return ranked.slice(0, 4).map(({ count, days, recentDays, weekdayDays, latest }) => {
+    // Reuse the exact settings from the latest recorded intake.
     const latestItem: CatalogItem = {
       id: 'history_' + latest.id,
       name: latest.name,
@@ -102,7 +134,10 @@ export function getQuickAddSuggestions(
       ...latestItem,
       usageCount: count,
       activeDays: days.size,
+      recentDays: recentDays.size,
+      weekdayDays: weekdayDays.size,
       isContextual,
+      historyScope,
       suggestedQuantity: latest.quantity,
       weightMode: latest.weightMode,
       manualWeight: latest.totalWeight,
