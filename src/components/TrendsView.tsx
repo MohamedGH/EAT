@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarCheck, Droplets, Flame, Target, TrendingUp } from 'lucide-react';
-import type { IntakeEntry, UserSettings, UXDisplaySettings } from '../types/nutrition';
+import type { IntakeEntry, UserSettings, UXDisplaySettings, UXTrendCard, UXTrendChart, UXTrendIndicator } from '../types/nutrition';
 import { buildPeriodStats } from '../utils/nutrition';
 
 interface TrendsViewProps {
@@ -9,9 +9,10 @@ interface TrendsViewProps {
   settings: UserSettings;
   uxDisplaySettings: UXDisplaySettings;
   onSelectDateFromChart: (dateKey: string) => void;
+  onReorder: <T extends UXTrendCard | UXTrendChart | UXTrendIndicator>(group: 'trendCardOrder' | 'trendChartOrder' | 'trendIndicatorOrder', source: T, target: T) => void;
 }
 
-export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onSelectDateFromChart }: TrendsViewProps) {
+export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onSelectDateFromChart, onReorder }: TrendsViewProps) {
   const [daysCount, setDaysCount] = useState<7 | 14>(7);
   const stats = useMemo(() => buildPeriodStats(entries, todayKey, daysCount), [entries, todayKey, daysCount]);
   const activeDays = stats.filter((day) => day.entryCount > 0);
@@ -195,7 +196,11 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
       {Object.values(uxDisplaySettings.trendIndicators).some(Boolean) && (
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {uxDisplaySettings.trendIndicators.avgCalories && (
-        <article data-custom-order="indicator-avgCalories" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgCalories') }} className="surface-card p-4 sm:p-5">
+        <article draggable
+          onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'avgCalories'); event.dataTransfer.effectAllowed = 'move'; }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => { event.preventDefault(); onReorder('trendIndicatorOrder', event.dataTransfer.getData('text/plain') as UXTrendIndicator, 'avgCalories'); }}
+          data-custom-order="indicator-avgCalories" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgCalories') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Moyenne calorique</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><Flame className="h-4 w-4" /></span>
@@ -208,7 +213,11 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
         )}
 
         {uxDisplaySettings.trendIndicators.avgHydration && (
-        <article data-custom-order="indicator-avgHydration" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgHydration') }} className="surface-card p-4 sm:p-5">
+        <article draggable
+          onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'avgHydration'); event.dataTransfer.effectAllowed = 'move'; }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => { event.preventDefault(); onReorder('trendIndicatorOrder', event.dataTransfer.getData('text/plain') as UXTrendIndicator, 'avgHydration'); }}
+          data-custom-order="indicator-avgHydration" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('avgHydration') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Hydratation moyenne</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-700"><Droplets className="h-4 w-4" /></span>
@@ -221,7 +230,11 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
         )}
 
         {uxDisplaySettings.trendIndicators.trackedDays && (
-        <article data-custom-order="indicator-trackedDays" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('trackedDays') }} className="surface-card p-4 sm:p-5">
+        <article draggable
+          onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'trackedDays'); event.dataTransfer.effectAllowed = 'move'; }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => { event.preventDefault(); onReorder('trendIndicatorOrder', event.dataTransfer.getData('text/plain') as UXTrendIndicator, 'trackedDays'); }}
+          data-custom-order="indicator-trackedDays" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('trackedDays') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Jours renseignés</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf4e8] text-[#286444]"><CalendarCheck className="h-4 w-4" /></span>
@@ -234,7 +247,11 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
         )}
 
         {uxDisplaySettings.trendIndicators.recordedEntries && (
-        <article data-custom-order="indicator-recordedEntries" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('recordedEntries') }} className="surface-card p-4 sm:p-5">
+        <article draggable
+          onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'recordedEntries'); event.dataTransfer.effectAllowed = 'move'; }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => { event.preventDefault(); onReorder('trendIndicatorOrder', event.dataTransfer.getData('text/plain') as UXTrendIndicator, 'recordedEntries'); }}
+          data-custom-order="indicator-recordedEntries" style={{ order: uxDisplaySettings.trendIndicatorOrder.indexOf('recordedEntries') }} className="surface-card p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-[#7b887d]">Prises enregistrées</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#edf4e8] text-[#4d7759]"><Activity className="h-4 w-4" /></span>
@@ -262,6 +279,14 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
             .map((key, index) => (
               <div
                 key={key}
+                draggable
+                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'calories'); event.dataTransfer.effectAllowed = 'move'; }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); onReorder('trendChartOrder', event.dataTransfer.getData('text/plain') as UXTrendChart, 'calories'); }}
+                draggable
+                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'hydration'); event.dataTransfer.effectAllowed = 'move'; }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); onReorder('trendChartOrder', event.dataTransfer.getData('text/plain') as UXTrendChart, 'hydration'); }}
                 data-custom-order={`trend-chart-${key}`}
                 style={{ order: index }}
                 className={`min-w-0 ${uxDisplaySettings.trendCharts.calories && uxDisplaySettings.trendCharts.hydration
@@ -276,6 +301,14 @@ export function TrendsView({ entries, todayKey, settings, uxDisplaySettings, onS
             .map((key, index) => (
               <div
                 key={key}
+                draggable
+                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'frequentItems'); event.dataTransfer.effectAllowed = 'move'; }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); onReorder('trendCardOrder', event.dataTransfer.getData('text/plain') as UXTrendCard, 'frequentItems'); }}
+                draggable
+                onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'goalSummary'); event.dataTransfer.effectAllowed = 'move'; }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); onReorder('trendCardOrder', event.dataTransfer.getData('text/plain') as UXTrendCard, 'goalSummary'); }}
                 data-custom-order={`trend-card-${key}`}
                 style={{ order: uxDisplaySettings.trendChartOrder.length + index }}
                 className={`min-w-0 ${uxDisplaySettings.trendCards.frequentItems && uxDisplaySettings.trendCards.goalSummary
