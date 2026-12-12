@@ -206,6 +206,8 @@ test('quick-add suggestions rank personal items by frequency or recency', async 
   const frequent = getQuickAddSuggestions(entries, [], 'frequent', undefined, '2026-12-12');
   assert.equal(frequent[0].name, 'pomme');
   assert.equal(frequent[0].usageCount, 2);
+  assert.ok(frequent[0].predictionScore > 0);
+  assert.ok(['strong', 'moderate', 'low'].includes(frequent[0].predictionLevel));
   assert.equal(frequent[0].suggestedQuantity, 2);
   assert.equal(frequent[0].defaultWeightPerUnit, 180);
   assert.equal(frequent[0].weightMode, 'manual');
@@ -255,6 +257,10 @@ test('contextual quick-add prioritizes habits repeated across distinct days for 
     'Distinct consumption days should rank ahead of multiple entries on a single day.');
   assert.equal(frequent[0].usageCount, 3);
   assert.ok(frequent.every((item) => item.isContextual));
+  assert.equal(frequent[0].predictionLevel, 'strong');
+  assert.ok(frequent[0].predictionScore > frequent[1].predictionScore,
+    'A repeated habit across days should receive a stronger predictive signal than a same-day cluster.');
+  assert.match(frequent[0].predictionReason, /Récurrence récente|Rythme hebdomadaire/);
   assert.ok(frequent.every((item) => item.name !== 'Soupe maison'));
 
   const recent = getQuickAddSuggestions(entries, [], 'recent', 'breakfast', '2026-12-12');
@@ -301,6 +307,10 @@ test('quick-add ranks recent habits for the selected weekday and excludes future
   assert.equal(suggestions[0].recentDays, 3);
   assert.equal(suggestions[0].weekdayDays, 3);
   assert.equal(suggestions[1].recentDays, 3);
+  assert.ok(suggestions[0].predictionScore > suggestions[1].predictionScore,
+    'Weekly recurrence should improve the prediction score.');
+  assert.equal(suggestions[0].predictionLevel, 'strong');
+  assert.match(suggestions[0].predictionReason, /Rythme hebdomadaire/);
   assert.ok(suggestions.every((item) => item.historyScope === 'meal'));
   assert.ok(suggestions.every((item) => item.name !== 'Céréales futures'));
   assert.ok(suggestions.every((item) => item.name !== 'Ancien biscuit'));
