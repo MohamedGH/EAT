@@ -326,6 +326,7 @@ test('quick-add ranks recent habits for the selected weekday and excludes future
 });
 
 test('suggestion feedback IDs are deterministic and scoped to item, meal and date', () => {
+  assert.equal(getSuggestionFeedbackItemKey('food', '  Pain COMPLET  '), getSuggestionFeedbackItemKey('food', 'pain complet'));
   const first = getSuggestionFeedbackId('entry_123', 'breakfast', '2026-12-12');
   assert.equal(first, getSuggestionFeedbackId('entry_123', 'breakfast', '2026-12-12'));
   assert.notEqual(first, getSuggestionFeedbackId('entry_123', 'lunch', '2026-12-12'));
@@ -420,7 +421,7 @@ test('recent suggestions preserve recency order after feedback calibration', () 
   const votes = Array.from({ length: 3 }, (_, index) => ({
     id: 'vote_' + index, itemKey: getSuggestionFeedbackItemKey('food', 'Pain'),
     itemName: 'Pain', category: 'food' as const, mealMoment: 'breakfast' as const,
-    referenceDateKey: shiftDateKey('2026-12-10', -index - 1), predictionScore: 70,
+    referenceDateKey: ['2026-12-09', '2026-12-08', '2026-12-07'][index], predictionScore: 70,
     predictionLevel: 'moderate' as const, vote: 'relevant' as const,
   }));
   const result = applySuggestionFeedbackCalibration(items, votes, 'breakfast', '2026-12-12', 'recent');
