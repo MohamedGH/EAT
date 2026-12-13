@@ -308,14 +308,12 @@ export default function App() {
 
   const handleRepeatMeal = async (sourceEntries: IntakeEntry[]): Promise<boolean> => {
     if (sourceEntries.length === 0) return false;
-    const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const payloads: NewEntryPayload[] = sourceEntries.map((entry) => ({
       name: entry.name,
       category: entry.category,
       mealMoment: entry.mealMoment,
       dateKey: selectedDate,
-      timeStr,
+      timeStr: entry.timeStr,
       quantity: entry.quantity,
       unitLabel: entry.unitLabel,
       unitWeight: entry.unitWeight,
