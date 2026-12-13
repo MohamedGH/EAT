@@ -10,6 +10,8 @@ import { DateStrip } from './components/DateStrip';
 import { DashboardHero } from './components/DashboardHero';
 import { DailySummaryBar } from './components/DailySummaryBar';
 import { JournalTimeline } from './components/JournalTimeline';
+import { MealRoutinePanel } from './components/MealRoutinePanel';
+import { buildMealRoutines } from './utils/mealRoutines';
 const EntryComposer = lazy(() => import('./components/EntryComposer').then((module) => ({ default: module.EntryComposer })));
 const CatalogView = lazy(() => import('./components/CatalogView').then((module) => ({ default: module.CatalogView })));
 const TrendsView = lazy(() => import('./components/TrendsView').then((module) => ({ default: module.TrendsView })));
@@ -166,6 +168,7 @@ export default function App() {
     customItems,
     settings,
     addEntry,
+    addEntries,
     suggestionFeedback,
     setSuggestionFeedback,
     updateEntry,
@@ -203,6 +206,10 @@ export default function App() {
       quickAddMode
     ),
     [entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate, suggestionFeedback]
+  );
+  const mealRoutines = useMemo(
+    () => buildMealRoutines(entries, selectedDate, 3),
+    [entries, selectedDate]
   );
   const relevantFeedbackCount = suggestionFeedback.filter((item) => item.vote === 'relevant').length;
   const irrelevantFeedbackCount = suggestionFeedback.filter((item) => item.vote === 'irrelevant').length;
@@ -297,6 +304,27 @@ export default function App() {
       kcalPer100: entry.kcalPer100,
       totalCalories: entry.totalCalories,
     });
+  };
+
+  const handleRepeatMeal = async (sourceEntries: IntakeEntry[]): Promise<boolean> => {
+    if (sourceEntries.length === 0) return false;
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const payloads: NewEntryPayload[] = sourceEntries.map((entry) => ({
+      name: entry.name,
+      category: entry.category,
+      mealMoment: entry.mealMoment,
+      dateKey: selectedDate,
+      timeStr,
+      quantity: entry.quantity,
+      unitLabel: entry.unitLabel,
+      unitWeight: entry.unitWeight,
+      weightMode: entry.weightMode,
+      totalWeight: entry.totalWeight,
+      kcalPer100: entry.kcalPer100,
+      totalCalories: entry.totalCalories,
+    }));
+    return (await addEntries(payloads)) === null;
   };
 
   const handleSubmitEntry = async (
@@ -534,6 +562,11 @@ export default function App() {
                       );
                     })}
                   </div>
+                  <MealRoutinePanel
+                    routines={mealRoutines}
+                    targetDateKey={selectedDate}
+                    onRepeat={handleRepeatMeal}
+                  />
                 </section>
                 )}
 
