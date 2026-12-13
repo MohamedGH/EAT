@@ -20,10 +20,12 @@ interface MealGroup {
 const ROUTINE_LOOKBACK_DAYS = 89;
 
 function getMealSignature(entries: IntakeEntry[]): string {
-  return entries
+  const moment = entries[0]?.mealMoment ?? 'lunch';
+  const items = entries
     .map((entry) => `${entry.category}:${entry.name.trim().toLocaleLowerCase('fr-FR')}`)
     .sort()
     .join('|');
+  return `${moment}|${items}`;
 }
 
 function hashSignature(signature: string): string {
