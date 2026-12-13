@@ -436,6 +436,30 @@ async function testDesktop(browser) {
     await quickSuggestions.filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
     assert.ok(await quickSuggestions.count() > 0, 'Personalized quick-add suggestions should be available.');
 
+    const relevantVote = page.getByRole('button', { name: `Suggestion ${selectedName} pertinente` });
+    const irrelevantVote = page.getByRole('button', { name: `Suggestion ${selectedName} non pertinente` });
+    await relevantVote.click();
+    await page.waitForFunction((label) => Array.from(document.querySelectorAll('button[aria-label]')).some(
+      (button) => button.getAttribute('aria-label') === label && button.getAttribute('aria-pressed') === 'true'
+    ), `Suggestion ${selectedName} pertinente`);
+    await irrelevantVote.click();
+    await page.waitForFunction((label) => Array.from(document.querySelectorAll('button[aria-label]')).some(
+      (button) => button.getAttribute('aria-label') === label && button.getAttribute('aria-pressed') === 'true'
+    ), `Suggestion ${selectedName} non pertinente`);
+    await relevantVote.click();
+    await page.waitForFunction((label) => Array.from(document.querySelectorAll('button[aria-label]')).some(
+      (button) => button.getAttribute('aria-label') === label && button.getAttribute('aria-pressed') === 'true'
+    ), `Suggestion ${selectedName} pertinente`);
+    await page.reload();
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Déjeuner', exact: true }).click();
+    const restoredVote = page.getByRole('button', { name: `Suggestion ${selectedName} pertinente` });
+    await restoredVote.waitFor({ state: 'visible' });
+    await page.waitForFunction((label) => Array.from(document.querySelectorAll('button[aria-label]')).some(
+      (button) => button.getAttribute('aria-label') === label && button.getAttribute('aria-pressed') === 'true'
+    ), `Suggestion ${selectedName} pertinente`);
+
+
     const previousDate = new Date(`${selectedJournalDate}T12:00:00`);
     previousDate.setDate(previousDate.getDate() - 1);
     const previousDateKey = [
