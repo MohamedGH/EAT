@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { buildMealRoutines } from './mealRoutines';
 import {
   applySuggestionFeedbackCalibration,
   buildPeriodStats,
@@ -454,4 +455,63 @@ test('frequent suggestions are re-ranked when a well-sampled prediction receives
   assert.deepEqual(ranked.map((item) => item.name), ['Pomme', 'Pain complet']);
   assert.equal(ranked[1].predictionScore, 68);
   assert.equal(ranked[0].feedbackCount, 0);
+});
+
+
+test('meal routines reuse recent real multi-item meals and count repeated day patterns', () => {
+  const makeEntry = (
+    id: string,
+    name: string,
+    dateKey: string,
+    timeStr: string,
+    mealMoment: 'breakfast' | 'lunch' = 'breakfast',
+    category: 'food' | 'drink' = 'food',
+    totalCalories = 100
+  ) => ({
+    id, name, category, mealMoment, dateKey, timeStr,
+    quantity: 1, unitLabel: category === 'drink' ? 'tasse' : 'portion',
+    unitWeight: 100, weightMode: 'auto' as const, totalWeight: 100,
+    kcalPer100: 100, totalCalories,
+  });
+
+  const entries = [
+    makeEntry('old-bread', 'Pain complet', '2026-12-05', '08:10'),
+    makeEntry('old-coffee', 'Café', '2026-12-05', '08:00', 'breakfast', 'drink', 2),
+    makeEntry('new-bread', 'Pain complet', '2026-12-10', '08:15', 'breakfast', 'food', 110),
+    makeEntry('new-coffee', 'Café', '2026-12-10', '08:00', 'breakfast', 'drink', 3),
+    makeEntry('single-snack', 'Pomme', '2026-12-11', '16:00', 'lunch'),
+    makeEntry('seed-bread', 'Pain complet', '2026-12-12', '08:00'),
+    makeEntry('seed-coffee', 'Café', '2026-12-12', '08:05', 'breakfast', 'drink'),
+    makeEntry('selected-bread', 'Pain complet', '2026-12-13', '08:00'),
+    makeEntry('selected-coffee', 'Café', '2026-12-13', '08:05', 'breakfast', 'drink'),
+    makeEntry('future-bread', 'Pain complet', '2026-12-14', '08:00'),
+    makeEntry('future-coffee', 'Café', '2026-12-14', '08:05', 'breakfast', 'drink'),
+    makeEntry('stale-bread', 'Pain complet', '2026-09-14', '08:00'),
+    makeEntry('stale-coffee', 'Café', '2026-09-14', '08:05', 'breakfast', 'drink'),
+  ];
+
+  const routines = buildMealRoutines(entries, '2026-12-13');
+  assert.equal(routines.length, 1, 'Only the recent, real multi-item breakfast pattern should be offered.');
+  assert.equal(routines[0].sourceDateKey, '2026-12-10', 'The most recent matching meal should provide the reusable quantities.');
+  assert.equal(routines[0].occurrenceCount, 2, 'Repeated compositions should count distinct days, not individual rows.');
+  assert.deepEqual(routines[0].entries.map((entry) => entry.name), ['Café', 'Pain complet'],
+    'Items should retain chronological order from the latest matching meal.');
+  assert.equal(routines[0].totalCalories, 113);
+});
+
+test('meal routines keep the same composition separate for different meal moments', () => {
+  const create = (id: string, moment: 'breakfast' | 'dinner') => ({
+    id, name: id.endsWith('1') ? 'Soupe' : 'Pain', category: 'food' as const,
+    mealMoment: moment, dateKey: '2026-12-10', timeStr: id.endsWith('1') ? '19:00' : '19:10',
+    quantity: 1, unitLabel: 'portion', unitWeight: 100, weightMode: 'auto' as const,
+    totalWeight: 100, kcalPer100: 100, totalCalories: 100,
+  });
+  const routines = buildMealRoutines([
+    create('breakfast1', 'breakfast'),
+    create('breakfast2', 'breakfast'),
+    create('dinner1', 'dinner'),
+    create('dinner2', 'dinner'),
+  ], '2026-12-13');
+  assert.equal(routines.length, 2);
+  assert.deepEqual(new Set(routines.map((routine) => routine.mealMoment)), new Set(['breakfast', 'dinner']));
 });
