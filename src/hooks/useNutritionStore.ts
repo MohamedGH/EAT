@@ -541,7 +541,7 @@ export function useNutritionStore() {
         || !feedback.itemName.trim() || feedback.itemName.length > 120
         || !['food', 'drink'].includes(feedback.category)
         || !['breakfast', 'lunch', 'snack', 'dinner'].includes(feedback.mealMoment)
-        || !/^\\d{4}-\\d{2}-\\d{2}$/.test(feedback.referenceDateKey)
+        || !/^\d{4}-\d{2}-\d{2}$/.test(feedback.referenceDateKey)
         || !Number.isFinite(feedback.predictionScore) || feedback.predictionScore < 0 || feedback.predictionScore > 100
         || !['strong', 'moderate', 'low'].includes(feedback.predictionLevel)
         || !['relevant', 'irrelevant'].includes(feedback.vote)) {
