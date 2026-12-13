@@ -427,3 +427,31 @@ test('recent suggestions preserve recency order after feedback calibration', () 
   const result = applySuggestionFeedbackCalibration(items, votes, 'breakfast', '2026-12-12', 'recent');
   assert.deepEqual(result.map((item) => item.id), ['newer', 'older']);
 });
+
+test('frequent suggestions are re-ranked when a well-sampled prediction receives negative feedback', () => {
+  const makeSuggestion = (id: string, name: string, score: number) => ({
+    id, name, category: 'food' as const, unitLabel: 'portion', defaultWeightPerUnit: 100,
+    kcalPer100: 100, usageCount: 2, activeDays: 2, recentDays: 2, weekdayDays: 0,
+    isContextual: true, historyScope: 'meal' as const, predictionScore: score,
+    predictionLevel: 'moderate' as const, predictionReason: 'Habitude récente',
+    basePredictionScore: score, feedbackCount: 0, feedbackRelevantCount: 0, feedbackRelevanceRate: null,
+    feedbackAdjustment: 0, feedbackCalibrationStatus: 'building' as const,
+    suggestedQuantity: 1, weightMode: 'auto' as const, manualWeight: 100,
+    lastUsedDateKey: '2026-12-10', lastUsedTimeStr: '08:00',
+  });
+  const breadKey = getSuggestionFeedbackItemKey('food', 'Pain complet');
+  const votes = ['2026-12-09', '2026-12-08', '2026-12-07'].map((date, index) => ({
+    id: 'bread_vote_' + index, itemKey: breadKey, itemName: 'Pain complet',
+    category: 'food' as const, mealMoment: 'breakfast' as const, referenceDateKey: date,
+    predictionScore: 80, predictionLevel: 'strong' as const, vote: 'irrelevant' as const,
+  }));
+
+  const ranked = applySuggestionFeedbackCalibration([
+    makeSuggestion('bread', 'Pain complet', 80),
+    makeSuggestion('apple', 'Pomme', 75),
+  ], votes, 'breakfast', '2026-12-12', 'frequent');
+
+  assert.deepEqual(ranked.map((item) => item.name), ['Pomme', 'Pain complet']);
+  assert.equal(ranked[1].predictionScore, 68);
+  assert.equal(ranked[0].feedbackCount, 0);
+});
