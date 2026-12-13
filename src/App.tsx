@@ -3,7 +3,7 @@ import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles, ThumbsDown, Thumbs
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
 import type { CatalogItem, IntakeEntry, MealMoment, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
-import { formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, getSuggestionFeedbackId, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
+import { applySuggestionFeedbackCalibration, formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, getSuggestionFeedbackId, getSuggestionFeedbackItemKey, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DateStrip } from './components/DateStrip';
@@ -35,10 +35,6 @@ const DEFAULT_UX_DISPLAY_SETTINGS: UXDisplaySettings = {
   trendIndicators: { avgCalories: true, avgHydration: true, trackedDays: true, recordedEntries: true },
   trendIndicatorOrder: ['avgCalories', 'avgHydration', 'trackedDays', 'recordedEntries'],
 };
-
-function getFeedbackItemKey(item: { name: string; category: 'food' | 'drink' }): string {
-  return item.category + ':' + item.name.trim().toLocaleLowerCase('fr-FR');
-}
 
 function formatWeekday(dateKey: string): string {
   const [year, month, day] = dateKey.split('-').map(Number);
@@ -199,8 +195,14 @@ export default function App() {
     [entries, selectedDate, settings]
   );
   const quickItems = useMemo(
-    () => getQuickAddSuggestions(entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate),
-    [entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate]
+    () => applySuggestionFeedbackCalibration(
+      getQuickAddSuggestions(entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate),
+      suggestionFeedback,
+      quickAddMoment,
+      selectedDate,
+      quickAddMode
+    ),
+    [entries, fullCatalog, quickAddMode, quickAddMoment, selectedDate, suggestionFeedback]
   );
   const relevantFeedbackCount = suggestionFeedback.filter((item) => item.vote === 'relevant').length;
   const irrelevantFeedbackCount = suggestionFeedback.filter((item) => item.vote === 'irrelevant').length;
@@ -211,8 +213,8 @@ export default function App() {
 
   const handleSuggestionFeedback = (item: (typeof quickItems)[number], vote: 'relevant' | 'irrelevant') => {
     void setSuggestionFeedback({
-      id: getSuggestionFeedbackId(getFeedbackItemKey(item), quickAddMoment, selectedDate),
-      itemKey: getFeedbackItemKey(item),
+      id: getSuggestionFeedbackId(getSuggestionFeedbackItemKey(item.category, item.name), quickAddMoment, selectedDate),
+      itemKey: getSuggestionFeedbackItemKey(item.category, item.name),
       itemName: item.name,
       category: item.category,
       mealMoment: quickAddMoment,
@@ -464,7 +466,7 @@ export default function App() {
                   )}
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     {quickItems.map((item) => {
-                      const feedbackId = getSuggestionFeedbackId(item.id.replace(/^history_/, ''), quickAddMoment, selectedDate);
+                      const feedbackId = getSuggestionFeedbackId(getSuggestionFeedbackItemKey(item.category, item.name), quickAddMoment, selectedDate);
                       const feedback = suggestionFeedback.find((vote) => vote.id === feedbackId);
                       return (
                         <div key={item.id} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
@@ -498,6 +500,26 @@ export default function App() {
                               {item.predictionLevel === 'strong' ? 'Signal fort' : item.predictionLevel === 'moderate' ? 'Signal modéré' : 'À confirmer'} · {item.predictionScore}/100
                             </span>
                             <span className="mt-1 block text-[9px] leading-4 text-slate-500">{item.predictionReason}</span>
+                            {item.feedbackCount > 0 && (
+                              <span
+                                data-testid="suggestion-calibration"
+                                className={`mt-2 inline-flex rounded-full px-2 py-1 text-[9px] font-semibold ${
+                                  item.feedbackCalibrationStatus === 'positive'
+                                    ? 'bg-emerald-50 text-emerald-800'
+                                    : item.feedbackCalibrationStatus === 'to-review'
+                                      ? 'bg-rose-50 text-rose-800'
+                                      : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {item.feedbackCalibrationStatus === 'building'
+                                  ? `${item.feedbackCount}/3 avis · calibrage en cours`
+                                  : item.feedbackCalibrationStatus === 'positive'
+                                    ? `Validée par vos retours · +${item.feedbackAdjustment}`
+                                    : item.feedbackCalibrationStatus === 'to-review'
+                                      ? `À revoir · ${item.feedbackAdjustment} points`
+                                      : `Avis partagés · ${item.feedbackRelevanceRate}% positifs`}
+                              </span>
+                            )}
                           </button>
                           {item.historyScope !== 'starter' && (
                             <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/80 pt-2">
