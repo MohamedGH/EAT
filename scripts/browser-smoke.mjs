@@ -127,6 +127,9 @@ async function testDesktop(browser) {
   try {
     await assertNoHorizontalOverflow(page, 'Accueil desktop');
     await assertAccessibleControls(page, 'Accueil desktop');
+    const routinePanel = page.getByTestId('meal-routine-panel');
+    await routinePanel.getByRole('heading', { name: 'Repas à reprendre' }).waitFor({ state: 'visible' });
+    await routinePanel.getByText(/Après avoir noté au moins deux éléments/).waitFor({ state: 'visible' });
 
     const dateButtons = page.getByRole('group', { name: 'Sélection rapide du jour' }).getByRole('button');
     await dateButtons.nth(5).click();
