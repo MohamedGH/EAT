@@ -496,6 +496,8 @@ test('meal routines reuse recent real multi-item meals and count repeated day pa
   assert.equal(routines[0].occurrenceCount, 2, 'Repeated compositions should count distinct days, not individual rows.');
   assert.deepEqual(routines[0].entries.map((entry) => entry.name), ['Café', 'Pain complet'],
     'Items should retain chronological order from the latest matching meal.');
+  assert.deepEqual(routines[0].entries.map((entry) => entry.timeStr), ['08:00', '08:15'],
+    'Reusable meal items should keep their original relative times.');
   assert.equal(routines[0].totalCalories, 113);
 });
 
