@@ -415,6 +415,60 @@ export function useNutritionStore() {
     [user, reportFirestoreError]
   );
 
+  const addEntries = useCallback(
+    async (payloads: NewEntryPayload[]): Promise<string | null> => {
+      setActionError(null);
+      if (!Array.isArray(payloads) || payloads.length === 0 || payloads.length > 50) {
+        const message = 'Sélectionnez entre 1 et 50 éléments pour un ajout groupé.';
+        setActionError(message);
+        return message;
+      }
+
+      const prepared = payloads.map((payload) => {
+        const id = generateSafeId('entry');
+        const normalized: NewEntryPayload = {
+          ...payload,
+          name: payload.name.trim().slice(0, 120),
+          unitLabel: payload.unitLabel.trim().slice(0, 32),
+        };
+        return { id, payload: normalized, error: validateEntryInput({ id, ...normalized }) };
+      });
+      const invalid = prepared.find((item) => item.error);
+      if (invalid?.error) {
+        setActionError(invalid.error);
+        return invalid.error;
+      }
+
+      if (!user) {
+        setEntries((previous) => {
+          const next = [...prepared.map(({ id, payload }) => ({ id, ...payload })), ...previous];
+          writeLocalJson(STORAGE_ENTRIES_KEY, next);
+          return next;
+        });
+        return null;
+      }
+
+      const path = `users/${user.uid}/entries`;
+      try {
+        const batch = writeBatch(db);
+        for (const item of prepared) {
+          batch.set(doc(db, path, item.id), {
+            id: item.id,
+            userId: user.uid,
+            ...item.payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        return null;
+      } catch (error) {
+        return reportFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    [user, reportFirestoreError]
+  );
+
   const updateEntry = useCallback(
     async (id: string, payload: NewEntryPayload): Promise<string | null> => {
       setActionError(null);
@@ -788,6 +842,7 @@ export function useNutritionStore() {
     setSuggestionFeedback,
     loadMoreEntries,
     addEntry,
+    addEntries,
     updateEntry,
     deleteEntry,
     addCustomItem,
