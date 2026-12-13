@@ -243,13 +243,13 @@ async function testDesktop(browser) {
     await nav.getByRole('button', { name: 'Journal' }).click();
     await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
     await page.getByRole('heading', { name: 'Ajout rapide' }).waitFor({ state: 'visible' });
-    await page.getByRole('heading', { name: 'Ajout rapide' }).dragTo(
+    await page.getByRole('heading', { name: 'La régularité vaut mieux que la perfection.' }).dragTo(
       page.getByRole('heading', { name: 'Votre journée' }),
       { sourcePosition: { x: 8, y: 8 }, targetPosition: { x: 8, y: 8 } },
     );
     const journalOrder = await page.locator('aside [data-custom-order^="journal-"]').evaluateAll((items) =>
       items.sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((item) => item.getAttribute('data-custom-order')));
-    assert.deepEqual(journalOrder, ['journal-guidance', 'journal-dayOverview', 'journal-quickAdd'],
+    assert.deepEqual(journalOrder, ['journal-quickAdd', 'journal-dayOverview', 'journal-guidance'],
       'The custom journal order should be applied to visible cards.');
 
     await nav.getByRole('button', { name: 'Tendances' }).click();
