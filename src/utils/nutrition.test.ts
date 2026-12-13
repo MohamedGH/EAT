@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applySuggestionFeedbackCalibration,
   buildPeriodStats,
   computeAutoWeight,
   computeCalories,
@@ -10,6 +11,7 @@ import {
   getDefaultMealMomentForHour,
   getQuickAddSuggestions,
   getSuggestionFeedbackId,
+  getSuggestionFeedbackItemKey,
   summarizeDay,
   validateCustomItemInput,
   validateEntryInput,
@@ -329,4 +331,98 @@ test('suggestion feedback IDs are deterministic and scoped to item, meal and dat
   assert.notEqual(first, getSuggestionFeedbackId('entry_123', 'lunch', '2026-12-12'));
   assert.notEqual(first, getSuggestionFeedbackId('entry_123', 'breakfast', '2026-12-13'));
   assert.match(first, /^feedback_[a-z0-9]+$/);
+});
+
+test('feedback calibration adjusts frequent suggestions only after three matching historical votes', () => {
+  const itemKey = getSuggestionFeedbackItemKey('food', 'Pain complet');
+  const suggestions = [{
+    id: 'history_1', name: 'Pain complet', category: 'food' as const, unitLabel: 'tranche',
+    defaultWeightPerUnit: 35, kcalPer100: 247, usageCount: 4, activeDays: 4, recentDays: 4,
+    weekdayDays: 2, isContextual: true, historyScope: 'meal' as const, predictionScore: 60,
+    predictionLevel: 'moderate' as const, predictionReason: 'Récurrence récente',
+    basePredictionScore: 60, feedbackCount: 0, feedbackRelevantCount: 0, feedbackRelevanceRate: null,
+    feedbackAdjustment: 0, feedbackCalibrationStatus: 'building' as const,
+    suggestedQuantity: 2, weightMode: 'auto' as const, manualWeight: 70,
+    lastUsedDateKey: '2026-12-10', lastUsedTimeStr: '08:00',
+  }];
+  const makeVote = (id: string, date: string, vote: 'relevant' | 'irrelevant', mealMoment: 'breakfast' | 'lunch' = 'breakfast') => ({
+    id, itemKey, itemName: 'Pain complet', category: 'food' as const, mealMoment,
+    referenceDateKey: date, predictionScore: 60, predictionLevel: 'moderate' as const, vote,
+  });
+
+  const early = applySuggestionFeedbackCalibration(
+    suggestions,
+    [makeVote('v1', '2026-12-09', 'relevant'), makeVote('v2', '2026-12-08', 'relevant')],
+    'breakfast',
+    '2026-12-12'
+  );
+  assert.equal(early[0].predictionScore, 60, 'Two votes must not calibrate the score.');
+  assert.equal(early[0].feedbackCalibrationStatus, 'building');
+
+  const positive = applySuggestionFeedbackCalibration(suggestions, [
+    makeVote('v1', '2026-12-09', 'relevant'),
+    makeVote('v2', '2026-12-08', 'relevant'),
+    makeVote('v3', '2026-12-07', 'relevant'),
+  ], 'breakfast', '2026-12-12');
+  assert.equal(positive[0].predictionScore, 70);
+  assert.equal(positive[0].feedbackAdjustment, 10);
+  assert.equal(positive[0].feedbackRelevanceRate, 100);
+  assert.equal(positive[0].feedbackCalibrationStatus, 'positive');
+
+  const negative = applySuggestionFeedbackCalibration(suggestions, [
+    makeVote('v1', '2026-12-09', 'irrelevant'),
+    makeVote('v2', '2026-12-08', 'irrelevant'),
+    makeVote('v3', '2026-12-07', 'irrelevant'),
+  ], 'breakfast', '2026-12-12');
+  assert.equal(negative[0].predictionScore, 48);
+  assert.equal(negative[0].feedbackAdjustment, -12);
+  assert.equal(negative[0].feedbackCalibrationStatus, 'to-review');
+});
+
+test('feedback calibration excludes same-day, future, stale and other-meal votes', () => {
+  const itemKey = getSuggestionFeedbackItemKey('food', 'Pain complet');
+  const suggestion = {
+    id: 'history_1', name: 'Pain complet', category: 'food' as const, unitLabel: 'tranche',
+    defaultWeightPerUnit: 35, kcalPer100: 247, usageCount: 4, activeDays: 4, recentDays: 4,
+    weekdayDays: 2, isContextual: true, historyScope: 'meal' as const, predictionScore: 60,
+    predictionLevel: 'moderate' as const, predictionReason: 'Récurrence récente',
+    basePredictionScore: 60, feedbackCount: 0, feedbackRelevantCount: 0, feedbackRelevanceRate: null,
+    feedbackAdjustment: 0, feedbackCalibrationStatus: 'building' as const,
+    suggestedQuantity: 2, weightMode: 'auto' as const, manualWeight: 70,
+    lastUsedDateKey: '2026-12-10', lastUsedTimeStr: '08:00',
+  };
+  const makeVote = (id: string, date: string, vote: 'relevant' | 'irrelevant', mealMoment: 'breakfast' | 'lunch' = 'breakfast') => ({
+    id, itemKey, itemName: 'Pain complet', category: 'food' as const, mealMoment,
+    referenceDateKey: date, predictionScore: 60, predictionLevel: 'moderate' as const, vote,
+  });
+  const result = applySuggestionFeedbackCalibration([suggestion], [
+    makeVote('today', '2026-12-12', 'irrelevant'),
+    makeVote('future', '2026-12-13', 'irrelevant'),
+    makeVote('old', '2026-01-01', 'irrelevant'),
+    makeVote('other-meal', '2026-12-11', 'irrelevant', 'lunch'),
+  ], 'breakfast', '2026-12-12');
+  assert.equal(result[0].feedbackCount, 0);
+  assert.equal(result[0].predictionScore, 60);
+});
+
+test('recent suggestions preserve recency order after feedback calibration', () => {
+  const makeSuggestion = (id: string, name: string, score: number) => ({
+    id, name, category: 'food' as const, unitLabel: 'portion', defaultWeightPerUnit: 100,
+    kcalPer100: 100, usageCount: 1, activeDays: 1, recentDays: 1, weekdayDays: 0,
+    isContextual: true, historyScope: 'meal' as const, predictionScore: score,
+    predictionLevel: 'moderate' as const, predictionReason: 'Récente',
+    basePredictionScore: score, feedbackCount: 0, feedbackRelevantCount: 0, feedbackRelevanceRate: null,
+    feedbackAdjustment: 0, feedbackCalibrationStatus: 'building' as const,
+    suggestedQuantity: 1, weightMode: 'auto' as const, manualWeight: 100,
+    lastUsedDateKey: id === 'newer' ? '2026-12-11' : '2026-12-10', lastUsedTimeStr: '08:00',
+  });
+  const items = [makeSuggestion('newer', 'Pomme', 50), makeSuggestion('older', 'Pain', 70)];
+  const votes = Array.from({ length: 3 }, (_, index) => ({
+    id: 'vote_' + index, itemKey: getSuggestionFeedbackItemKey('food', 'Pain'),
+    itemName: 'Pain', category: 'food' as const, mealMoment: 'breakfast' as const,
+    referenceDateKey: shiftDateKey('2026-12-10', -index - 1), predictionScore: 70,
+    predictionLevel: 'moderate' as const, vote: 'relevant' as const,
+  }));
+  const result = applySuggestionFeedbackCalibration(items, votes, 'breakfast', '2026-12-12', 'recent');
+  assert.deepEqual(result.map((item) => item.id), ['newer', 'older']);
 });
