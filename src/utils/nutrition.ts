@@ -19,6 +19,12 @@ export interface QuickAddSuggestion extends CatalogItem {
   predictionScore: number;
   predictionLevel: 'strong' | 'moderate' | 'low';
   predictionReason: string;
+  basePredictionScore: number;
+  feedbackCount: number;
+  feedbackRelevantCount: number;
+  feedbackRelevanceRate: number | null;
+  feedbackAdjustment: number;
+  feedbackCalibrationStatus: 'building' | 'positive' | 'mixed' | 'to-review';
   suggestedQuantity: number;
   weightMode: WeightMode;
   manualWeight: number;
@@ -40,6 +46,92 @@ export interface SuggestionFeedback {
   predictionScore: number;
   predictionLevel: 'strong' | 'moderate' | 'low';
   vote: SuggestionFeedbackVote;
+}
+
+export type SuggestionFeedbackCalibrationStatus = 'building' | 'positive' | 'mixed' | 'to-review';
+
+export function getSuggestionFeedbackItemKey(category: IntakeCategory, name: string): string {
+  return category + ':' + name.trim().toLocaleLowerCase('fr-FR');
+}
+
+export function applySuggestionFeedbackCalibration(
+  suggestions: QuickAddSuggestion[],
+  feedback: SuggestionFeedback[],
+  mealMoment: MealMoment,
+  referenceDateKey: string,
+  mode: QuickAddMode = 'frequent'
+): QuickAddSuggestion[] {
+  const earliestDateKey = shiftDateKey(referenceDateKey, -179);
+  const votesByItem = new Map<string, SuggestionFeedback[]>();
+
+  for (const vote of feedback) {
+    // Only completed days may teach the current prediction. This prevents a
+    // vote on today's card (or a future vote while browsing history) leaking in.
+    if (vote.mealMoment !== mealMoment
+      || vote.referenceDateKey < earliestDateKey
+      || vote.referenceDateKey >= referenceDateKey
+      || (vote.vote !== 'relevant' && vote.vote !== 'irrelevant')) continue;
+    const votes = votesByItem.get(vote.itemKey) ?? [];
+    votes.push(vote);
+    votesByItem.set(vote.itemKey, votes);
+  }
+
+  const calibrated = suggestions.map((suggestion) => {
+    const itemKey = getSuggestionFeedbackItemKey(suggestion.category, suggestion.name);
+    const votes = votesByItem.get(itemKey) ?? [];
+    const feedbackCount = votes.length;
+    const feedbackRelevantCount = votes.filter((vote) => vote.vote === 'relevant').length;
+    const feedbackRelevanceRate = feedbackCount > 0
+      ? Math.round((feedbackRelevantCount / feedbackCount) * 100)
+      : null;
+
+    let feedbackAdjustment = 0;
+    let feedbackCalibrationStatus: SuggestionFeedbackCalibrationStatus = 'building';
+    if (feedbackCount >= 3 && feedbackRelevanceRate !== null) {
+      if (feedbackRelevanceRate >= 75) {
+        feedbackCalibrationStatus = 'positive';
+        feedbackAdjustment = feedbackRelevanceRate >= 90 ? 10 : 8;
+      } else if (feedbackRelevanceRate <= 25) {
+        feedbackCalibrationStatus = 'to-review';
+        feedbackAdjustment = feedbackRelevanceRate <= 10 ? -12 : -10;
+      } else {
+        feedbackCalibrationStatus = 'mixed';
+      }
+    }
+
+    const basePredictionScore = suggestion.basePredictionScore ?? suggestion.predictionScore;
+    const predictionScore = Math.max(0, Math.min(100, basePredictionScore + feedbackAdjustment));
+    const feedbackReason = feedbackCount >= 3
+      ? feedbackCalibrationStatus === 'positive'
+        ? `Retours positifs · ${feedbackRelevantCount}/${feedbackCount}`
+        : feedbackCalibrationStatus === 'to-review'
+          ? `À revoir selon vos retours · ${feedbackRelevantCount}/${feedbackCount}`
+          : `Retours partagés · ${feedbackRelevantCount}/${feedbackCount}`
+      : feedbackCount > 0
+        ? `Calibrage en cours · ${feedbackCount}/3 avis`
+        : '';
+
+    return {
+      ...suggestion,
+      basePredictionScore,
+      predictionScore,
+      predictionLevel: getPredictionLevel(predictionScore),
+      predictionReason: feedbackReason
+        ? suggestion.predictionReason + ' · ' + feedbackReason
+        : suggestion.predictionReason,
+      feedbackCount,
+      feedbackRelevantCount,
+      feedbackRelevanceRate,
+      feedbackAdjustment,
+      feedbackCalibrationStatus,
+    };
+  });
+
+  if (mode === 'recent') return calibrated;
+  return calibrated
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => right.item.predictionScore - left.item.predictionScore || left.index - right.index)
+    .map(({ item }) => item);
 }
 
 export function getSuggestionFeedbackId(
@@ -161,6 +253,12 @@ export function getQuickAddSuggestions(
       predictionScore: 0,
       predictionLevel: 'low',
       predictionReason: 'Historique insuffisant pour anticiper',
+      basePredictionScore: 0,
+      feedbackCount: 0,
+      feedbackRelevantCount: 0,
+      feedbackRelevanceRate: null,
+      feedbackAdjustment: 0,
+      feedbackCalibrationStatus: 'building',
       suggestedQuantity: 1,
       weightMode: 'auto',
       manualWeight: item.defaultWeightPerUnit,
@@ -229,6 +327,12 @@ export function getQuickAddSuggestions(
       predictionScore,
       predictionLevel,
       predictionReason,
+      basePredictionScore: predictionScore,
+      feedbackCount: 0,
+      feedbackRelevantCount: 0,
+      feedbackRelevanceRate: null,
+      feedbackAdjustment: 0,
+      feedbackCalibrationStatus: 'building',
       suggestedQuantity: latest.quantity,
       weightMode: latest.weightMode,
       manualWeight: latest.totalWeight,
