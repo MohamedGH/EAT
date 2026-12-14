@@ -15,6 +15,7 @@ import { buildMealRoutines } from './utils/mealRoutines';
 const EntryComposer = lazy(() => import('./components/EntryComposer').then((module) => ({ default: module.EntryComposer })));
 const CatalogView = lazy(() => import('./components/CatalogView').then((module) => ({ default: module.CatalogView })));
 const TrendsView = lazy(() => import('./components/TrendsView').then((module) => ({ default: module.TrendsView })));
+const EntriesDashboard = lazy(() => import('./components/EntriesDashboard').then((module) => ({ default: module.EntriesDashboard })));
 const GoalsAccountView = lazy(() => import('./components/GoalsAccountView').then((module) => ({ default: module.GoalsAccountView })));
 
 const UX_PROFILE_STORAGE_KEY = 'carnetcal_ux_profile_v1';
@@ -588,6 +589,22 @@ export default function App() {
               </aside>
             </div>
           </div>
+        )}
+
+        {activeTab === 'entries' && (
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <EntriesDashboard
+              entries={entries}
+              todayKey={todayKey}
+              userLabel={user?.displayName ?? user?.email ?? ''}
+              hasMore={hasMoreEntries}
+              loadingMore={loadingMoreEntries}
+              onLoadMore={() => void loadMoreEntries()}
+              onOpenAdd={() => handleOpenQuickAdd()}
+              onEdit={handleEditEntry}
+              onDelete={(id) => void deleteEntry(id)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'catalog' && (
