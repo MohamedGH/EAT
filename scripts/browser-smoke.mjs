@@ -490,6 +490,20 @@ async function testDesktop(browser) {
     await page.getByTestId('quick-add-context').getByText(/Aucune prise personnelle avant cette date/).waitFor({ state: 'visible' });
     await journalDateInput.fill(selectedJournalDate);
     await page.getByTestId('quick-add-context').getByText(new RegExp(`Habitudes de déjeuner pour le ${selectedWeekday}`)).waitFor({ state: 'visible' });
+
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Entrées', exact: true }).click();
+    await page.getByRole('heading', { name: 'Tableau de bord des entrées' }).waitFor({ state: 'visible' });
+    await page.getByTestId('entries-dashboard').waitFor({ state: 'visible' });
+    await page.getByTestId('entries-search').fill(selectedName);
+    await page.getByTestId('entries-list-row').filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
+    assert.ok(Number((await page.getByTestId('entries-total').textContent())?.replace(/\\D/g, '') ?? 0) >= 1,
+      'The entries dashboard should count the user-created journal entry.');
+    await page.getByTestId('entries-search').fill('');
+    await page.getByRole('button', { name: 'Exporter CSV' }).waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'Tableau de bord des entrées desktop');
+
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Journal' }).click();
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Journal desktop après ajout');
 
     assert.deepEqual(pageErrors, [], 'The desktop flow should not trigger uncaught JavaScript errors.');
