@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, CalendarDays, Plus, Target } from 'lucide-react';
+import { BarChart3, BookOpen, CalendarDays, ListChecks, Plus, Target } from 'lucide-react';
 import type { AppTab } from './TopBar';
 
 interface MobileBottomNavProps {
@@ -10,6 +10,7 @@ interface MobileBottomNavProps {
 export function MobileBottomNav({ activeTab, onSelectTab, onOpenQuickAdd }: MobileBottomNavProps) {
   const navItems = [
     { id: 'journal' as const, label: 'Journal', icon: CalendarDays },
+    { id: 'entries' as const, label: 'Entrées', icon: ListChecks },
     { id: 'catalog' as const, label: 'Catalogue', icon: BookOpen },
     { id: 'trends' as const, label: 'Tendances', icon: BarChart3 },
     { id: 'goals' as const, label: 'Objectifs', icon: Target },
@@ -39,7 +40,7 @@ export function MobileBottomNav({ activeTab, onSelectTab, onOpenQuickAdd }: Mobi
       aria-label="Navigation mobile"
       className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#e4eadd] bg-[#fbfcf8]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(27,65,43,.08)] backdrop-blur-2xl lg:hidden"
     >
-      <div className="mx-auto grid h-[70px] max-w-2xl grid-cols-5 items-center px-2">
+      <div className="mx-auto grid h-[70px] max-w-3xl grid-cols-6 items-center px-1 sm:px-2">
         {navItems.slice(0, 2).map(renderItem)}
         <button
           type="button"
