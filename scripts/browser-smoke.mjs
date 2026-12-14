@@ -496,7 +496,7 @@ async function testDesktop(browser) {
     await page.getByTestId('entries-dashboard').waitFor({ state: 'visible' });
     await page.getByTestId('entries-search').fill(selectedName);
     await page.getByTestId('entries-list-row').filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
-    assert.ok(Number((await page.getByTestId('entries-total').textContent())?.replace(/\\D/g, '') ?? 0) >= 1,
+    assert.ok(Number((await page.getByTestId('entries-total').textContent())?.replace(/[^0-9]/g, '') ?? 0) >= 1,
       'The entries dashboard should count the user-created journal entry.');
     await page.getByTestId('entries-search').fill('');
     await page.getByRole('button', { name: 'Exporter CSV' }).waitFor({ state: 'visible' });
