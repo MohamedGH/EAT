@@ -131,6 +131,48 @@ async function testDesktop(browser) {
     await routinePanel.getByRole('heading', { name: 'Repas à reprendre' }).waitFor({ state: 'visible' });
     await routinePanel.getByText(/Après avoir noté au moins deux éléments/).waitFor({ state: 'visible' });
 
+    const personalRoutines = page.getByTestId('personal-meal-routine-manager');
+    await personalRoutines.getByRole('heading', { name: 'Mes routines personnelles' }).waitFor({ state: 'visible' });
+    await personalRoutines.getByRole('button', { name: 'Créer une routine' }).click();
+    const routineEditor = personalRoutines.getByTestId('personal-routine-editor');
+    await routineEditor.getByLabel('Nom de la routine').fill('Petit-déjeuner test');
+    await routineEditor.getByLabel('Moment du repas').selectOption('breakfast');
+    await routineEditor.getByLabel('Heure prévue').fill('07:30');
+    const routineDate = await page.getByLabel('Choisir une autre date').inputValue();
+    const routineWeekday = await page.evaluate((dateKey) => {
+      const [year, month, day] = dateKey.split('-').map(Number);
+      return new Date(year, month - 1, day).getDay();
+    }, routineDate);
+    const routineWeekdayLabels = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+    const routineDayButton = routineEditor.getByRole('group', { name: 'Jours planifiés' })
+      .getByRole('button', { name: routineWeekdayLabels[routineWeekday], exact: true });
+    if (await routineDayButton.getAttribute('aria-pressed') !== 'true') await routineDayButton.click();
+
+    const routineCatalog = routineEditor.getByRole('combobox', { name: 'Choisir un aliment ou une boisson' });
+    await routineCatalog.selectOption({ index: 1 });
+    const routineFoodName = (await routineCatalog.locator('option:checked').textContent()).split(' · ')[0];
+    await routineEditor.getByRole('button', { name: 'Ajouter l’aliment à la routine' }).click();
+    await routineEditor.getByRole('spinbutton', { name: new RegExp(`Quantité ${routineFoodName}`) }).fill('2');
+    await routineEditor.getByRole('button', { name: 'Enregistrer la routine' }).click();
+    await personalRoutines.getByRole('status').getByText('Routine enregistrée.').waitFor({ state: 'visible' });
+    await personalRoutines.getByRole('heading', { name: 'Petit-déjeuner test' }).waitFor({ state: 'visible' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByRole('heading', { name: /Votre équilibre/ }).waitFor({ state: 'visible', timeout: 20000 });
+    const restoredRoutines = page.getByTestId('personal-meal-routine-manager');
+    await restoredRoutines.getByRole('heading', { name: 'Petit-déjeuner test' }).waitFor({ state: 'visible' });
+
+    await restoredRoutines.getByRole('button', { name: 'Modifier Petit-déjeuner test' }).click();
+    const routineEditForm = restoredRoutines.getByTestId('personal-routine-editor');
+    await routineEditForm.getByLabel('Nom de la routine').fill('Petit-déjeuner renommé');
+    await routineEditForm.getByRole('button', { name: 'Enregistrer la routine' }).click();
+    await restoredRoutines.getByRole('heading', { name: 'Petit-déjeuner renommé' }).waitFor({ state: 'visible' });
+    await restoredRoutines.getByRole('button', { name: 'Ajouter au journal' }).click();
+    await restoredRoutines.getByRole('status').getByText(/ajoutée à votre journal/).waitFor({ state: 'visible' });
+    await page.locator('[data-testid="journal-entry-row"]').filter({ hasText: routineFoodName }).first().waitFor({ state: 'visible' });
+    await restoredRoutines.getByRole('button', { name: 'Supprimer Petit-déjeuner renommé' }).click();
+    await restoredRoutines.getByRole('button', { name: 'Confirmer' }).click();
+    await restoredRoutines.getByRole('heading', { name: 'Petit-déjeuner renommé' }).waitFor({ state: 'hidden' });
+
     const dateButtons = page.getByRole('group', { name: 'Sélection rapide du jour' }).getByRole('button');
     await dateButtons.nth(5).click();
     await page.getByText('Repère calorique · Hier').waitFor({ state: 'visible' });
@@ -530,6 +572,7 @@ async function testMobile(browser) {
     await mobileNav.waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'Journal mobile');
     await assertAccessibleControls(page, 'Journal mobile');
+    await page.getByTestId('personal-meal-routine-manager').getByRole('heading', { name: 'Mes routines personnelles' }).waitFor({ state: 'visible' });
 
     await mobileNav.getByRole('button', { name: 'Catalogue' }).click();
     await page.getByRole('heading', { name: 'Votre bibliothèque alimentaire' }).waitFor({ state: 'visible' });
