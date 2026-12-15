@@ -136,7 +136,26 @@ service cloud.firestore {
         && data.mealMoment in ['breakfast', 'lunch', 'snack', 'dinner']
         && data.daysOfWeek is list && data.daysOfWeek.size() >= 1 && data.daysOfWeek.size() <= 7
         && data.daysOfWeek.hasOnly([0, 1, 2, 3, 4, 5, 6])
-        && data.timeStr is string && data.timeStr.matches('^([01][0-9]|2[0-3]):[0-5][0-9]
+        && data.timeStr is string && data.timeStr.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.enabled is bool
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 10
+        && (data.items.size() < 1 || isValidMealRoutineItem(data.items[0]))
+        && (data.items.size() < 2 || isValidMealRoutineItem(data.items[1]))
+        && (data.items.size() < 3 || isValidMealRoutineItem(data.items[2]))
+        && (data.items.size() < 4 || isValidMealRoutineItem(data.items[3]))
+        && (data.items.size() < 5 || isValidMealRoutineItem(data.items[4]))
+        && (data.items.size() < 6 || isValidMealRoutineItem(data.items[5]))
+        && (data.items.size() < 7 || isValidMealRoutineItem(data.items[6]))
+        && (data.items.size() < 8 || isValidMealRoutineItem(data.items[7]))
+        && (data.items.size() < 9 || isValidMealRoutineItem(data.items[8]))
+        && (data.items.size() < 10 || isValidMealRoutineItem(data.items[9]))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
       allow create: if isValidId(userId)
         && isOwner(userId)
