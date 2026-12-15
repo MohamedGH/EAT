@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildMealRoutines } from './mealRoutines';
 import {
+  buildPersonalRoutineEntryPayloads,
+  createPersonalRoutineItem,
+  validatePersonalMealRoutine,
+} from './personalMealRoutines';
+import {
   applySuggestionFeedbackCalibration,
   buildPeriodStats,
   computeAutoWeight,
@@ -516,4 +521,79 @@ test('meal routines keep the same composition separate for different meal moment
   ], '2026-12-13');
   assert.equal(routines.length, 2);
   assert.deepEqual(new Set(routines.map((routine) => routine.mealMoment)), new Set(['breakfast', 'dinner']));
+});
+
+
+test('personal meal routines validate weekly schedules and nutrition values', () => {
+  const valid = {
+    id: 'routine_breakfast',
+    name: 'Petit-déjeuner de semaine',
+    mealMoment: 'breakfast' as const,
+    daysOfWeek: [1, 2, 3, 4, 5],
+    timeStr: '07:45',
+    enabled: true,
+    items: [{
+      id: 'routine_item_pomme',
+      catalogItemId: 'cat_pomme',
+      name: 'Pomme',
+      category: 'food' as const,
+      quantity: 2,
+      unitLabel: 'pièce',
+      unitWeight: 150,
+      weightMode: 'auto' as const,
+      manualWeight: null,
+      kcalPer100: 52,
+    }],
+  };
+  assert.equal(validatePersonalMealRoutine(valid), null);
+  assert.notEqual(validatePersonalMealRoutine({ ...valid, daysOfWeek: [] }), null);
+  assert.notEqual(validatePersonalMealRoutine({ ...valid, daysOfWeek: [1, 1] }), null);
+  assert.notEqual(validatePersonalMealRoutine({ ...valid, timeStr: '25:80' }), null);
+  assert.notEqual(validatePersonalMealRoutine({ ...valid, name: ' '.repeat(2) }), null);
+  assert.notEqual(validatePersonalMealRoutine({ ...valid, items: [{ ...valid.items[0], quantity: -2 }] }), null);
+  assert.notEqual(validatePersonalMealRoutine({
+    ...valid,
+    items: [{ ...valid.items[0], weightMode: 'manual' as const, manualWeight: null }],
+  }), null);
+});
+
+test('personal meal routine conversion preserves planned moment, date, time and computed nutrition', () => {
+  const apple = createPersonalRoutineItem({
+    id: 'cat_pomme',
+    name: 'Pomme',
+    category: 'food',
+    unitLabel: 'pièce',
+    defaultWeightPerUnit: 150,
+    kcalPer100: 52,
+  });
+  const coffee = {
+    id: 'routine_item_cafe',
+    catalogItemId: 'cat_cafe',
+    name: 'Café',
+    category: 'drink' as const,
+    quantity: 1,
+    unitLabel: 'tasse',
+    unitWeight: 200,
+    weightMode: 'manual' as const,
+    manualWeight: 250,
+    kcalPer100: 1,
+  };
+  const routine = {
+    id: 'routine_breakfast',
+    name: 'Petit-déjeuner',
+    mealMoment: 'breakfast' as const,
+    daysOfWeek: [1, 3, 5],
+    timeStr: '07:30',
+    enabled: true,
+    items: [{ ...apple, quantity: 2 }, coffee],
+  };
+  const payloads = buildPersonalRoutineEntryPayloads(routine, '2026-12-16');
+  assert.equal(payloads.length, 2);
+  assert.equal(payloads[0].dateKey, '2026-12-16');
+  assert.equal(payloads[0].timeStr, '07:30');
+  assert.equal(payloads[0].mealMoment, 'breakfast');
+  assert.equal(payloads[0].totalWeight, 300);
+  assert.equal(payloads[0].totalCalories, 156);
+  assert.equal(payloads[1].totalWeight, 250);
+  assert.equal(payloads[1].totalCalories, 3);
 });
