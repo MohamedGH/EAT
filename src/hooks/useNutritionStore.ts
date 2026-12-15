@@ -28,8 +28,9 @@ import {
   signInWithGoogle,
   signOutAccount,
 } from '../lib/firebase';
-import type { CatalogItem, IntakeEntry, UserSettings } from '../types/nutrition';
+import type { CatalogItem, IntakeEntry, PersonalMealRoutine, UserSettings } from '../types/nutrition';
 import type { SuggestionFeedback } from '../utils/nutrition';
+import { validatePersonalMealRoutine } from '../utils/personalMealRoutines';
 import {
   createDeterministicSeedEntries,
   DEFAULT_SETTINGS,
@@ -43,6 +44,7 @@ const STORAGE_ENTRIES_KEY = 'carnetcal_entries_v1';
 const STORAGE_CUSTOM_ITEMS_KEY = 'carnetcal_custom_items_v1';
 const STORAGE_SETTINGS_KEY = 'carnetcal_settings_v1';
 const STORAGE_SUGGESTION_FEEDBACK_KEY = 'carnetcal_suggestion_feedback_v1';
+const STORAGE_MEAL_ROUTINES_KEY = 'carnetcal_personal_meal_routines_v1';
 const STORAGE_SEEDED_KEY = 'carnetcal_seeded_v1';
 const PAGE_SIZE = 300;
 const IMPORT_BATCH_SIZE = 100;
@@ -179,7 +181,11 @@ export function useNutritionStore() {
   const [suggestionFeedback, setSuggestionFeedbackState] = useState<SuggestionFeedback[]>(() =>
     readLocalJson<SuggestionFeedback[]>(STORAGE_SUGGESTION_FEEDBACK_KEY, [])
   );
+  const [personalMealRoutines, setPersonalMealRoutines] = useState<PersonalMealRoutine[]>(() =>
+    readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, [])
+  );
 
+  const mealRoutineMigrationUserRef = useRef<string | null>(null);
   const lastVisibleEntryRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
 
   const reportFirestoreError = useCallback(
@@ -221,6 +227,11 @@ export function useNutritionStore() {
     if (!authReady || user) return;
     writeLocalJson(STORAGE_SETTINGS_KEY, settings);
   }, [authReady, user, settings]);
+
+  useEffect(() => {
+    if (!authReady || user) return;
+    writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, personalMealRoutines);
+  }, [authReady, user, personalMealRoutines]);
 
   // Subscribe to the newest page; older pages are loaded explicitly on demand.
   useEffect(() => {
@@ -334,10 +345,67 @@ export function useNutritionStore() {
       (error) => reportFirestoreError(error, OperationType.LIST, itemsPath)
     );
 
+    const routinesPath = `users/${uid}/mealRoutines`;
+    const unsubMealRoutines = onSnapshot(
+      query(collection(db, routinesPath), where('userId', '==', uid)),
+      (snapshot) => {
+        const loaded: PersonalMealRoutine[] = snapshot.docs.flatMap((item) => {
+          const data = item.data();
+          const candidate: PersonalMealRoutine = {
+            id: item.id,
+            name: String(data.name ?? ''),
+            mealMoment: data.mealMoment as PersonalMealRoutine['mealMoment'],
+            daysOfWeek: Array.isArray(data.daysOfWeek) ? data.daysOfWeek.map(Number) : [],
+            timeStr: String(data.timeStr ?? ''),
+            enabled: data.enabled === true,
+            items: Array.isArray(data.items) ? data.items as PersonalMealRoutine['items'] : [],
+          };
+          return validatePersonalMealRoutine(candidate) ? [] : [candidate];
+        });
+        setPersonalMealRoutines(loaded);
+
+        // Routines created before sign-in are imported once into this account.
+        if (mealRoutineMigrationUserRef.current === uid) return;
+        mealRoutineMigrationUserRef.current = uid;
+        const localRoutines = readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, [])
+          .filter((routine) => routine && !validatePersonalMealRoutine(routine));
+        const cloudIds = new Set(snapshot.docs.map((item) => item.id));
+        const missing = localRoutines.filter((routine) => !cloudIds.has(routine.id));
+        if (missing.length === 0) {
+          writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, []);
+          return;
+        }
+
+        setPersonalMealRoutines((current) => {
+          const merged = new Map(current.map((routine) => [routine.id, routine]));
+          for (const routine of missing) if (!merged.has(routine.id)) merged.set(routine.id, routine);
+          return [...merged.values()];
+        });
+        const migrationBatch = writeBatch(db);
+        for (const routine of missing) {
+          migrationBatch.set(doc(db, routinesPath, routine.id), {
+            ...routine,
+            userId: uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        void migrationBatch.commit()
+          .then(() => writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, []))
+          .catch((error) => {
+            mealRoutineMigrationUserRef.current = null;
+            reportFirestoreError(error, OperationType.WRITE, routinesPath);
+          });
+      },
+      (error) => reportFirestoreError(error, OperationType.LIST, routinesPath)
+    );
+
     return () => {
       unsubEntries();
       unsubItems();
       unsubFeedback();
+      unsubMealRoutines();
+      if (mealRoutineMigrationUserRef.current === uid) mealRoutineMigrationUserRef.current = null;
     };
   }, [authReady, user, reportFirestoreError]);
 
@@ -588,6 +656,96 @@ export function useNutritionStore() {
     [user, reportFirestoreError]
   );
 
+  const savePersonalMealRoutine = useCallback(
+    async (draft: Omit<PersonalMealRoutine, 'id'> & { id?: string }): Promise<string | null> => {
+      setActionError(null);
+      const routine: PersonalMealRoutine = {
+        ...draft,
+        id: draft.id || generateSafeId('routine'),
+        name: draft.name.trim().slice(0, 80),
+        daysOfWeek: [...new Set(draft.daysOfWeek)].sort((a, b) => a - b),
+        items: draft.items.map((item) => ({
+          ...item,
+          name: item.name.trim().slice(0, 120),
+          unitLabel: item.unitLabel.trim().slice(0, 32),
+        })),
+      };
+      const validationError = validatePersonalMealRoutine(routine);
+      if (validationError) {
+        setActionError(validationError);
+        return validationError;
+      }
+
+      if (!user) {
+        setPersonalMealRoutines((previous) => {
+          const next = [...previous.filter((item) => item.id !== routine.id), routine]
+            .sort((a, b) => a.timeStr.localeCompare(b.timeStr) || a.name.localeCompare(b.name, 'fr'));
+          writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, next);
+          return next;
+        });
+        return null;
+      }
+
+      const path = `users/${user.uid}/mealRoutines/${routine.id}`;
+      try {
+        const routineRef = doc(db, path);
+        const existing = await getDoc(routineRef);
+        if (existing.exists()) {
+          await updateDoc(routineRef, {
+            name: routine.name,
+            mealMoment: routine.mealMoment,
+            daysOfWeek: routine.daysOfWeek,
+            timeStr: routine.timeStr,
+            enabled: routine.enabled,
+            items: routine.items,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(routineRef, {
+            id: routine.id,
+            userId: user.uid,
+            name: routine.name,
+            mealMoment: routine.mealMoment,
+            daysOfWeek: routine.daysOfWeek,
+            timeStr: routine.timeStr,
+            enabled: routine.enabled,
+            items: routine.items,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        return null;
+      } catch (error) {
+        return reportFirestoreError(error, OperationType.WRITE, path);
+      }
+    },
+    [user, reportFirestoreError]
+  );
+
+  const deletePersonalMealRoutine = useCallback(
+    async (routineId: string): Promise<string | null> => {
+      setActionError(null);
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(routineId)) return 'Identifiant de routine invalide.';
+      if (!user) {
+        setPersonalMealRoutines((previous) => {
+          const next = previous.filter((routine) => routine.id !== routineId);
+          writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, next);
+          return next;
+        });
+        return null;
+      }
+
+      const path = `users/${user.uid}/mealRoutines/${routineId}`;
+      try {
+        await deleteDoc(doc(db, path));
+        return null;
+      } catch (error) {
+        return reportFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [user, reportFirestoreError]
+  );
+
   const setSuggestionFeedback = useCallback(
     async (feedback: SuggestionFeedback): Promise<string | null> => {
       if (!/^[a-zA-Z0-9_-]{1,128}$/.test(feedback.id)
@@ -789,9 +947,11 @@ export function useNutritionStore() {
     setEntries(fresh);
     setOlderEntries([]);
     setCustomItems([]);
+    setPersonalMealRoutines([]);
     setSettings(DEFAULT_SETTINGS);
     writeLocalJson(STORAGE_ENTRIES_KEY, fresh);
     writeLocalJson(STORAGE_CUSTOM_ITEMS_KEY, []);
+    writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, []);
     writeLocalJson(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS);
   }, [user]);
 
@@ -812,6 +972,7 @@ export function useNutritionStore() {
       setEntries(readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []));
       setOlderEntries([]);
       setCustomItems(readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, []));
+      setPersonalMealRoutines(readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, []));
       setSettings(readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS));
     } catch (error) {
       setActionError(getFriendlyError(error));
@@ -843,6 +1004,9 @@ export function useNutritionStore() {
     loadMoreEntries,
     addEntry,
     addEntries,
+    personalMealRoutines,
+    savePersonalMealRoutine,
+    deletePersonalMealRoutine,
     updateEntry,
     deleteEntry,
     addCustomItem,
