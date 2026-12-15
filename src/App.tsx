@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, MealMoment, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, MealMoment, PersonalMealRoutine, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
 import { applySuggestionFeedbackCalibration, formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, getSuggestionFeedbackId, getSuggestionFeedbackItemKey, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -11,6 +11,8 @@ import { DashboardHero } from './components/DashboardHero';
 import { DailySummaryBar } from './components/DailySummaryBar';
 import { JournalTimeline } from './components/JournalTimeline';
 import { MealRoutinePanel } from './components/MealRoutinePanel';
+import { PersonalMealRoutineManager } from './components/PersonalMealRoutineManager';
+import { buildPersonalRoutineEntryPayloads } from './utils/personalMealRoutines';
 import { buildMealRoutines } from './utils/mealRoutines';
 const EntryComposer = lazy(() => import('./components/EntryComposer').then((module) => ({ default: module.EntryComposer })));
 const CatalogView = lazy(() => import('./components/CatalogView').then((module) => ({ default: module.CatalogView })));
@@ -170,6 +172,9 @@ export default function App() {
     settings,
     addEntry,
     addEntries,
+    personalMealRoutines,
+    savePersonalMealRoutine,
+    deletePersonalMealRoutine,
     suggestionFeedback,
     setSuggestionFeedback,
     updateEntry,
@@ -323,6 +328,11 @@ export default function App() {
       kcalPer100: entry.kcalPer100,
       totalCalories: entry.totalCalories,
     }));
+    return (await addEntries(payloads)) === null;
+  };
+
+  const handleAddPersonalRoutine = async (routine: PersonalMealRoutine): Promise<boolean> => {
+    const payloads: NewEntryPayload[] = buildPersonalRoutineEntryPayloads(routine, selectedDate);
     return (await addEntries(payloads)) === null;
   };
 
@@ -568,6 +578,15 @@ export default function App() {
                   />
                 </section>
                 )}
+
+                <PersonalMealRoutineManager
+                  catalog={fullCatalog}
+                  routines={personalMealRoutines}
+                  selectedDate={selectedDate}
+                  onSave={savePersonalMealRoutine}
+                  onDelete={deletePersonalMealRoutine}
+                  onAddToJournal={handleAddPersonalRoutine}
+                />
 
                 {activeUxDisplaySettings.journalCards.dayOverview && (
                 <section draggable={uxProfile === 'custom'} onDragStart={(event) => { event.dataTransfer.setData('text/plain', 'dayOverview'); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={(event) => { if (uxProfile === 'custom') event.preventDefault(); }} onDrop={(event) => { event.preventDefault(); if (uxProfile === 'custom') handleDashboardReorder('journalCardOrder', event.dataTransfer.getData('text/plain') as UXJournalSidebarCard, 'dayOverview'); }} data-custom-order="journal-dayOverview" style={{ order: activeUxDisplaySettings.journalCardOrder.indexOf('dayOverview') }} className="surface-card p-5">
