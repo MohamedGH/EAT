@@ -8,6 +8,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -17,6 +18,7 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 
@@ -52,6 +54,34 @@ function entryData(id, overrides = {}) {
     totalWeight: 150,
     kcalPer100: 52,
     totalCalories: 78,
+    createdAt: serverTime,
+    updatedAt: serverTime,
+    ...overrides,
+  };
+}
+
+function routineData(id, overrides = {}) {
+  const serverTime = serverTimestamp();
+  return {
+    id,
+    userId: 'user_1',
+    name: 'Petit-déjeuner habituel',
+    mealMoment: 'breakfast',
+    daysOfWeek: [1, 2, 3, 4, 5],
+    timeStr: '08:00',
+    enabled: true,
+    items: [{
+      id: 'routine_item_pomme',
+      catalogItemId: 'cat_pomme',
+      name: 'Pomme',
+      category: 'food',
+      quantity: 1,
+      unitLabel: 'pièce',
+      unitWeight: 150,
+      weightMode: 'auto',
+      manualWeight: null,
+      kcalPer100: 52,
+    }],
     createdAt: serverTime,
     updatedAt: serverTime,
     ...overrides,
@@ -138,4 +168,77 @@ test('un horodatage client falsifié est refusé', async () => {
       })
     )
   );
+});
+
+
+test('un utilisateur vérifié peut créer, modifier, lister et supprimer ses routines', async () => {
+  const db = signedInDb();
+  const routineRef = doc(db, 'users/user_1/mealRoutines/routine_breakfast');
+  await assertSucceeds(setDoc(routineRef, routineData('routine_breakfast')));
+  const routines = await assertSucceeds(getDocs(query(
+    collection(db, 'users/user_1/mealRoutines'),
+    where('userId', '==', 'user_1')
+  )));
+  assert.equal(routines.size, 1);
+
+  await assertSucceeds(updateDoc(routineRef, {
+    name: 'Petit-déjeuner du mercredi',
+    daysOfWeek: [1, 3],
+    timeStr: '07:30',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(deleteDoc(routineRef));
+});
+
+test('les routines restent privées et nécessitent une adresse vérifiée', async () => {
+  const ownerDb = signedInDb('user_1');
+  await assertSucceeds(setDoc(
+    doc(ownerDb, 'users/user_1/mealRoutines/routine_private'),
+    routineData('routine_private')
+  ));
+
+  const otherDb = signedInDb('user_2');
+  await assertFails(getDoc(doc(otherDb, 'users/user_1/mealRoutines/routine_private')));
+  await assertFails(setDoc(
+    doc(otherDb, 'users/user_1/mealRoutines/routine_attack'),
+    routineData('routine_attack', { userId: 'user_2' })
+  ));
+
+  const unverifiedDb = signedInDb('user_unverified', false);
+  await assertFails(setDoc(
+    doc(unverifiedDb, 'users/user_unverified/mealRoutines/routine_1'),
+    routineData('routine_1', { userId: 'user_unverified' })
+  ));
+});
+
+test('les routines refusent les horaires, jours, éléments et champs non conformes', async () => {
+  const db = signedInDb();
+  const base = 'users/user_1/mealRoutines';
+  await assertFails(setDoc(
+    doc(db, base, 'routine_bad_time'),
+    routineData('routine_bad_time', { timeStr: '25:90' })
+  ));
+  await assertFails(setDoc(
+    doc(db, base, 'routine_bad_day'),
+    routineData('routine_bad_day', { daysOfWeek: [8] })
+  ));
+  await assertFails(setDoc(
+    doc(db, base, 'routine_bad_item'),
+    routineData('routine_bad_item', { items: [{
+      id: 'routine_item_pomme',
+      catalogItemId: 'cat_pomme',
+      name: 'Pomme',
+      category: 'food',
+      quantity: -1,
+      unitLabel: 'pièce',
+      unitWeight: 150,
+      weightMode: 'auto',
+      manualWeight: null,
+      kcalPer100: 52,
+    }] })
+  ));
+  await assertFails(setDoc(
+    doc(db, base, 'routine_extra_field'),
+    routineData('routine_extra_field', { isAdmin: true })
+  ));
 });
