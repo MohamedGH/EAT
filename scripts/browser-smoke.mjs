@@ -494,6 +494,17 @@ async function testDesktop(browser) {
     await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Entrées', exact: true }).click();
     await page.getByRole('heading', { name: 'Tableau de bord des entrées' }).waitFor({ state: 'visible' });
     await page.getByTestId('entries-dashboard').waitFor({ state: 'visible' });
+    await page.getByTestId('entries-count-comparison').waitFor({ state: 'visible' });
+    await page.getByTestId('entries-calorie-comparison').waitFor({ state: 'visible' });
+    await page.getByTestId('entries-meal-lunch').click();
+    assert.equal(await page.getByTestId('entries-meal-filter').inputValue(), 'lunch',
+      'Clicking a meal distribution should filter the entry history.');
+    await page.getByTestId('entries-meal-lunch').click();
+    assert.equal(await page.getByTestId('entries-meal-filter').inputValue(), 'all',
+      'Clicking the active meal distribution should clear that filter.');
+    await page.getByRole('button', { name: `Filtrer sur ${selectedName}` }).click();
+    assert.equal(await page.getByTestId('entries-search').inputValue(), selectedName,
+      'Clicking a frequent item should apply it to the history search.');
     await page.getByTestId('entries-search').fill(selectedName);
     await page.getByTestId('entries-list-row').filter({ hasText: selectedName }).first().waitFor({ state: 'visible' });
     assert.ok(Number((await page.getByTestId('entries-total').textContent())?.replace(/[^0-9]/g, '') ?? 0) >= 1,
