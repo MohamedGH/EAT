@@ -67,6 +67,29 @@ export interface IntakeEntry {
   updatedAt?: unknown;
 }
 
+export interface PersonalMealRoutineItem {
+  id: string;
+  catalogItemId: string;
+  name: string;
+  category: IntakeCategory;
+  quantity: number;
+  unitLabel: string;
+  unitWeight: number;
+  weightMode: WeightMode;
+  manualWeight: number | null;
+  kcalPer100: number;
+}
+
+export interface PersonalMealRoutine {
+  id: string;
+  name: string;
+  mealMoment: MealMoment;
+  daysOfWeek: number[]; // Sunday = 0, Monday = 1, ... Saturday = 6.
+  timeStr: string;
+  enabled: boolean;
+  items: PersonalMealRoutineItem[];
+}
+
 export interface UserSettings {
   dailyCalorieGoal: number;
   dailyHydrationGoalMl: number;
