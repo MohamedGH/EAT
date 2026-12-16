@@ -49,15 +49,17 @@ L'import local ignore les entrées de démonstration `seed_*`, traite l'historiq
 
 ## Firebase
 
-Le fichier `firebase-applet-config.json` indique le projet et l'identifiant de la base Firestore utilisés par le client. Le fichier `firebase.json` associe explicitement les règles et les index à cette base nommée.
+Le projet Firebase utilisé par le client est `firm-groove-ssmzh`. Le site est construit par Vite dans `dist/`, puis publié sur Firebase Hosting. Les routes de l'application monopage retombent sur `index.html`. Le déploiement publie également les règles et les index de la base Firestore nommée `ai-studio-0df34f18-f724-46fb-8e02-e574dccd2d3c`.
 
-Avant le déploiement, vérifier que le projet Firebase sélectionné est bien celui de l'application. Le déploiement est volontairement manuel :
+Le workflow GitHub Actions `.github/workflows/deploy-firebase.yml` déploie automatiquement à chaque push sur `main` et peut aussi être lancé manuellement. Il exécute le contrôle TypeScript, les tests unitaires et le build avant le déploiement.
 
-```bash
-firebase deploy --only firestore --project firm-groove-ssmzh
-```
+### Authentification GitHub Actions
 
-Cette commande publie les règles et les index configurés. Le dépôt ne déploie pas automatiquement les règles en production depuis GitHub Actions.
+Créer un compte de service Google Cloud/Firebase autorisé à déployer Firebase Hosting et Firestore, générer sa clé JSON, puis ajouter le JSON complet comme secret GitHub du dépôt sous le nom :
+
+`FIREBASE_SERVICE_ACCOUNT_FIRM_GROOVE_SSMZH`
+
+Ne jamais committer la clé JSON dans le dépôt. Après ajout du secret, un push sur `main` déclenche le déploiement. L'URL Hosting par défaut sera celle fournie par Firebase pour le projet (généralement `https://firm-groove-ssmzh.web.app` et `https://firm-groove-ssmzh.firebaseapp.com` si ces sites existent et sont activés).
 
 ## Sécurité
 
