@@ -1,8 +1,8 @@
 name: Deploy Firebase
 
+# Keep deployments manual until the new project's service-account secret
+# and IAM permissions have been configured and verified.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -45,9 +45,9 @@ jobs:
         id: auth
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FIRM_GROOVE_SSMZH }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EATMANGE_94FE6 }}
 
       - name: Deploy Firebase Hosting and Firestore
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
-        run: npx --yes firebase-tools@latest deploy --only hosting,firestore --project firm-groove-ssmzh --non-interactive
+        run: npx --yes firebase-tools@latest deploy --only hosting,firestore --project eatmange-94fe6 --non-interactive
