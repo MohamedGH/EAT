@@ -1,8 +1,8 @@
 name: Deploy Firebase
 
-# Keep deployments manual until the new project's service-account secret
-# and IAM permissions have been configured and verified.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
