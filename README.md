@@ -49,17 +49,21 @@ L'import local ignore les entrées de démonstration `seed_*`, traite l'historiq
 
 ## Firebase
 
-Le projet Firebase utilisé par le client est `firm-groove-ssmzh`. Le site est construit par Vite dans `dist/`, puis publié sur Firebase Hosting. Les routes de l'application monopage retombent sur `index.html`. Le déploiement publie également les règles et les index de la base Firestore nommée `ai-studio-0df34f18-f724-46fb-8e02-e574dccd2d3c`.
+Le client utilise le projet Firebase classique `eatmange-94fe6`, avec la base Firestore par défaut `(default)` en région `europe-west2`. La configuration Web est centralisée dans `firebase-applet-config.json`. Le site est construit par Vite dans `dist/`, puis publié sur Firebase Hosting. Les routes de l'application monopage retombent sur `index.html`.
 
-Le workflow GitHub Actions `.github/workflows/deploy-firebase.yml` déploie automatiquement à chaque push sur `main` et peut aussi être lancé manuellement. Il exécute le contrôle TypeScript, les tests unitaires et le build avant le déploiement.
+Le fichier `firebase.json` associe les règles `firestore.rules` et les index `firestore.indexes.json` à la base par défaut. Le code initialise Firestore avec `getFirestore(app)` afin de ne plus cibler l'ancienne base nommée AI Studio.
+
+Le workflow GitHub Actions `.github/workflows/deploy-firebase.yml` est temporairement manuel (`workflow_dispatch`) pendant la configuration des droits et du secret du nouveau projet. Il exécute le contrôle TypeScript, les tests unitaires et le build avant le déploiement.
 
 ### Authentification GitHub Actions
 
-Créer un compte de service Google Cloud/Firebase autorisé à déployer Firebase Hosting et Firestore, générer sa clé JSON, puis ajouter le JSON complet comme secret GitHub du dépôt sous le nom :
+Le déploiement utilise un compte de service Google Cloud autorisé sur le projet `eatmange-94fe6` à gérer Firebase Hosting, les règles Firestore et les index. Le secret GitHub du dépôt doit contenir le JSON complet du compte de service sous le nom :
 
-`FIREBASE_SERVICE_ACCOUNT_FIRM_GROOVE_SSMZH`
+`FIREBASE_SERVICE_ACCOUNT_EATMANGE_94FE6`
 
-Ne jamais committer la clé JSON dans le dépôt. Après ajout du secret, un push sur `main` déclenche le déploiement. L'URL Hosting par défaut sera celle fournie par Firebase pour le projet (généralement `https://firm-groove-ssmzh.web.app` et `https://firm-groove-ssmzh.firebaseapp.com` si ces sites existent et sont activés).
+Le compte de service existant de QuranAI peut être réutilisé après attribution des rôles IAM nécessaires sur le nouveau projet. Ne jamais committer la clé JSON dans le dépôt. Une fois le secret et les autorisations vérifiés, le workflow peut être lancé manuellement depuis GitHub Actions ; le déclenchement automatique sur chaque push pourra ensuite être réactivé.
+
+L'URL Hosting sera confirmée après le premier déploiement réussi et la vérification du site Firebase Hosting.
 
 ## Sécurité
 
