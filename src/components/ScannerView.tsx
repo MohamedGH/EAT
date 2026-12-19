@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Camera, Check, ImagePlus, LoaderCircle, Search, ScanLine, X } from 'lucide-react';
+import { Camera, Check, ImagePlus, LoaderCircle, Search, ScanLine, X } from 'lucide-react';
 import type { CatalogItem } from '../types/nutrition';
 
 type Nutriments = Record<string, number | string | undefined>;
@@ -16,6 +16,7 @@ interface FoodProduct {
   allergens_tags?: string[];
   nutriscore_grade?: string;
   nova_group?: number;
+  categories_tags?: string[];
 }
 interface ProductResult {
   product: FoodProduct;
@@ -33,6 +34,7 @@ interface ScannerViewProps {
 }
 const OFF_FIELDS = 'code,product_name,product_name_fr,brands,quantity,image_url,nutriments,ingredients_text,allergens,allergens_tags,nutriscore_grade,nova_group';
 const asNumber = (value: unknown): number | undefined => {
+  if (value === null || value === undefined || value === '') return undefined;
   const number = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(number) ? number : undefined;
 };
@@ -49,8 +51,8 @@ function mapProduct(product: FoodProduct): CatalogItem {
   return {
     id: `off_${(product.code || product.product_name || 'product').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`,
     name: [product.product_name_fr || product.product_name, product.brands].filter(Boolean).join(' — ').slice(0, 120) || 'Produit alimentaire',
-    category: 'food',
-    unitLabel: 'portion',
+    category: product.categories_tags?.some((tag) => /beverages|drinks|boissons/i.test(tag)) ? 'drink' : 'food',
+    unitLabel: product.categories_tags?.some((tag) => /beverages|drinks|boissons/i.test(tag)) ? 'verre' : 'portion',
     defaultWeightPerUnit: 100,
     kcalPer100: Math.max(0, Math.min(950, Math.round(kcal))),
   };
@@ -133,6 +135,9 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
+  useEffect(() => () => {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+  }, [photoUrl]);
 
   const findBarcode = async (value: string) => {
     const code = extractBarcode(value);
