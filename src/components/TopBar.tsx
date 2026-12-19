@@ -1,6 +1,6 @@
-import { BarChart3, BookOpen, CalendarDays, ListChecks, Plus, Sprout, Target } from 'lucide-react';
+import { BarChart3, BookOpen, CalendarDays, ListChecks, Plus, ScanLine, Sprout, Target } from 'lucide-react';
 
-export type AppTab = 'journal' | 'entries' | 'catalog' | 'trends' | 'goals';
+export type AppTab = 'journal' | 'scanner' | 'entries' | 'catalog' | 'trends' | 'goals';
 
 interface TopBarProps {
   activeTab: AppTab;
@@ -10,6 +10,7 @@ interface TopBarProps {
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof CalendarDays }[] = [
   { id: 'journal', label: 'Journal', icon: CalendarDays },
+  { id: 'scanner', label: 'Scanner', icon: ScanLine },
   { id: 'entries', label: 'Entrées', icon: ListChecks },
   { id: 'catalog', label: 'Catalogue', icon: BookOpen },
   { id: 'trends', label: 'Tendances', icon: BarChart3 },
