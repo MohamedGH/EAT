@@ -78,6 +78,30 @@ async function searchProducts(query: string): Promise<FoodProduct[]> {
 function extractBarcode(value: string): string {
   return value.replace(/\D/g, '');
 }
+function parseLabelNutrition(text: string): Nutriments {
+  const find = (pattern: RegExp): number | undefined => {
+    const match = text.match(pattern);
+    return match ? Number(match[1].replace(',', '.')) : undefined;
+  };
+  const result: Nutriments = {};
+  const energy = find(/(?:énergie|energy)[^\\d]{0,28}(\\d+(?:[,.]\\d+)?)[^\\d]{0,8}kcal/i)
+    ?? find(/(\\d+(?:[,.]\\d+)?)[^\\d]{0,4}kcal/i);
+  const fields: Array<[string, RegExp]> = [
+    ['proteins_100g', /(?:protéines|proteines|protein)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+    ['carbohydrates_100g', /(?:glucides|carbohydrates)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+    ['fat_100g', /(?:matières grasses|matieres grasses|lipides|fat)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+    ['saturated-fat_100g', /(?:acides gras saturés|acides gras satures|saturés|satures)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+    ['sugars_100g', /(?:dont[^\\n]{0,18})?sucres?[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+    ['fiber_100g', /(?:fibres|fiber)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+    ['salt_100g', /(?:sel|salt)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+  ];
+  if (energy !== undefined) result['energy-kcal_100g'] = energy;
+  for (const [key, pattern] of fields) {
+    const value = find(pattern);
+    if (value !== undefined) result[key] = value;
+  }
+  return result;
+}
 export function ScannerView({ onAddToJournal }: ScannerViewProps) {
   const [mode, setMode] = useState<'barcode' | 'package' | 'label'>('barcode');
   const [query, setQuery] = useState('');
@@ -194,8 +218,17 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
         const lines = await new TextDetector().detect(bitmap);
         const text = lines.map((line) => line.rawValue || '').filter(Boolean).join('\n');
         setRecognizedText(text);
-        const firstUsefulLine = text.split('\n').map((line) => line.trim()).find((line) => line.length >= 3);
+        const firstUsefulLine = text.split('\\n').map((line) => line.trim()).find((line) => line.length >= 3);
         if (firstUsefulLine) setQuery(firstUsefulLine.slice(0, 100));
+        if (mode === 'label') {
+          const values = parseLabelNutrition(text);
+          if (typeof values['energy-kcal_100g'] === 'number' && /100\\s?(?:g|ml)/i.test(text)) {
+            setSelected({ product_name: firstUsefulLine || 'Produit photographié', nutriments: values });
+            setError(null);
+          } else {
+            setError('Texte reconnu, mais les calories ou la colonne pour 100 g / 100 ml sont absentes. Vérifiez le cadrage ou recherchez le produit par son nom.');
+          }
+        }
       } else {
         setOcrAvailable(false);
         setError('Photo chargée. La lecture automatique du texte n’est pas disponible dans ce navigateur : saisissez le nom du produit ou les valeurs de l’étiquette.');
