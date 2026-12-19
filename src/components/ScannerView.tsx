@@ -32,7 +32,7 @@ interface TextDetectorLike {
 interface ScannerViewProps {
   onAddToJournal: (item: CatalogItem) => void;
 }
-const OFF_FIELDS = 'code,product_name,product_name_fr,brands,quantity,image_url,nutriments,ingredients_text,allergens,allergens_tags,nutriscore_grade,nova_group';
+const OFF_FIELDS = 'code,product_name,product_name_fr,brands,quantity,image_url,nutriments,ingredients_text,allergens,allergens_tags,nutriscore_grade,nova_group,categories_tags';
 const asNumber = (value: unknown): number | undefined => {
   if (value === null || value === undefined || value === '') return undefined;
   const number = typeof value === 'number' ? value : Number(value);
