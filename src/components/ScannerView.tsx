@@ -84,16 +84,16 @@ function parseLabelNutrition(text: string): Nutriments {
     return match ? Number(match[1].replace(',', '.')) : undefined;
   };
   const result: Nutriments = {};
-  const energy = find(/(?:énergie|energy)[^\\d]{0,28}(\\d+(?:[,.]\\d+)?)[^\\d]{0,8}kcal/i)
-    ?? find(/(\\d+(?:[,.]\\d+)?)[^\\d]{0,4}kcal/i);
+  const energy = find(/(?:énergie|energy)[^\d]{0,28}(\d+(?:[,.]\d+)?)[^\d]{0,8}kcal/i)
+    ?? find(/(\d+(?:[,.]\d+)?)[^\d]{0,4}kcal/i);
   const fields: Array<[string, RegExp]> = [
-    ['proteins_100g', /(?:protéines|proteines|protein)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
-    ['carbohydrates_100g', /(?:glucides|carbohydrates)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
-    ['fat_100g', /(?:matières grasses|matieres grasses|lipides|fat)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
-    ['saturated-fat_100g', /(?:acides gras saturés|acides gras satures|saturés|satures)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
-    ['sugars_100g', /(?:dont[^\\n]{0,18})?sucres?[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
-    ['fiber_100g', /(?:fibres|fiber)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
-    ['salt_100g', /(?:sel|salt)[^\\d]{0,24}(\\d+(?:[,.]\\d+)?)/i],
+    ['proteins_100g', /(?:protéines|proteines|protein)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
+    ['carbohydrates_100g', /(?:glucides|carbohydrates)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
+    ['fat_100g', /(?:matières grasses|matieres grasses|lipides|fat)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
+    ['saturated-fat_100g', /(?:acides gras saturés|acides gras satures|saturés|satures)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
+    ['sugars_100g', /(?:dont[^\n]{0,18})?sucres?[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
+    ['fiber_100g', /(?:fibres|fiber)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
+    ['salt_100g', /(?:sel|salt)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
   ];
   if (energy !== undefined) result['energy-kcal_100g'] = energy;
   for (const [key, pattern] of fields) {
