@@ -19,6 +19,7 @@ const CatalogView = lazy(() => import('./components/CatalogView').then((module) 
 const TrendsView = lazy(() => import('./components/TrendsView').then((module) => ({ default: module.TrendsView })));
 const EntriesDashboard = lazy(() => import('./components/EntriesDashboard').then((module) => ({ default: module.EntriesDashboard })));
 const GoalsAccountView = lazy(() => import('./components/GoalsAccountView').then((module) => ({ default: module.GoalsAccountView })));
+const ScannerView = lazy(() => import('./components/ScannerView').then((module) => ({ default: module.ScannerView })));
 
 const UX_PROFILE_STORAGE_KEY = 'carnetcal_ux_profile_v1';
 const UX_DISPLAY_SETTINGS_STORAGE_KEY = 'carnetcal_ux_display_settings_v1';
@@ -361,6 +362,12 @@ export default function App() {
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-700/20 border-t-emerald-700" />
             Synchronisation de votre journal…
           </div>
+        )}
+
+        {activeTab === 'scanner' && (
+          <Suspense fallback={<ViewLoadingFallback />}>
+            <ScannerView onAddToJournal={(item) => handleQuickAddFromCatalog(item)} />
+          </Suspense>
         )}
 
         {activeTab === 'journal' && (
