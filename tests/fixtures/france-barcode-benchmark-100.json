@@ -1,0 +1,515 @@
+{
+  "metadata": {
+    "title": "Benchmark alimentaire France — 100 EAN",
+    "country": "FR",
+    "retailer": "Carrefour",
+    "evidenceDate": "2026-03",
+    "sourceTitle": "Règlement Carrefour — Mois du vrac et du réemploi 2026",
+    "sourceUrl": "https://static.carrefour.fr/static/cfr/C4FR/2026/03-mars/jeux-concours/R%C3%A8glement-mois-du-vrac-et-du-r%C3%A9emploi-2026.pdf",
+    "sourceLines": "37-168",
+    "selection": "100 références alimentaires distinctes sélectionnées dans la liste EAN publiée par Carrefour; produits non alimentaires et codes dont la clé de contrôle est invalide exclus.",
+    "caveat": "Présence documentée dans une liste Carrefour datée de mars 2026; cela ne garantit pas une disponibilité actuelle en rayon. Échantillon de convenance, non représentatif de toutes les enseignes françaises."
+  },
+  "products": [
+    {
+      "ean": "0000054490147",
+      "name": "Coca-Cola Regular 1 L",
+      "category": "boisson"
+    },
+    {
+      "ean": "3760206163226",
+      "name": "Crème vanille 400 g",
+      "category": "dessert"
+    },
+    {
+      "ean": "5449000145499",
+      "name": "Coca-Cola sans sucre 1 L",
+      "category": "boisson"
+    },
+    {
+      "ean": "3760206163264",
+      "name": "Crème café 400 g",
+      "category": "dessert"
+    },
+    {
+      "ean": "3068320130101",
+      "name": "Badoit pétillante 1 L",
+      "category": "boisson"
+    },
+    {
+      "ean": "3584381901202",
+      "name": "Mayonnaise piment 200 g",
+      "category": "sauce"
+    },
+    {
+      "ean": "3068320030104",
+      "name": "Evian 1 L",
+      "category": "boisson"
+    },
+    {
+      "ean": "3584381001186",
+      "name": "Purée de piment",
+      "category": "sauce"
+    },
+    {
+      "ean": "3700693902441",
+      "name": "Gallia champagne libre 33 cl",
+      "category": "boisson"
+    },
+    {
+      "ean": "3338449000044",
+      "name": "Préparation fruits cerise noire",
+      "category": "dessert"
+    },
+    {
+      "ean": "0000050112012",
+      "name": "Coca-Cola Zero 20 cl",
+      "category": "boisson"
+    },
+    {
+      "ean": "3351690000502",
+      "name": "Miel de thym 250 g",
+      "category": "épicerie"
+    },
+    {
+      "ean": "0000054490000",
+      "name": "Coca-Cola 20 cl",
+      "category": "boisson"
+    },
+    {
+      "ean": "3351690000113",
+      "name": "Miel de fleurs 250 g",
+      "category": "épicerie"
+    },
+    {
+      "ean": "3351690000151",
+      "name": "Méli-mélo miel gel",
+      "category": "épicerie"
+    },
+    {
+      "ean": "0000087303612",
+      "name": "Fuze Tea pêche hibiscus 20 cl",
+      "category": "boisson"
+    },
+    {
+      "ean": "3351690000137",
+      "name": "Miel flore sauvage",
+      "category": "épicerie"
+    },
+    {
+      "ean": "0000090495090",
+      "name": "Fanta orange 20 cl",
+      "category": "boisson"
+    },
+    {
+      "ean": "3254637002174",
+      "name": "Axoa de veau 400 g",
+      "category": "plat"
+    },
+    {
+      "ean": "0000090495502",
+      "name": "Sprite 20 cl",
+      "category": "boisson"
+    },
+    {
+      "ean": "3254637003041",
+      "name": "Axoa de porc 400 g",
+      "category": "plat"
+    },
+    {
+      "ean": "3254637001498",
+      "name": "Piperade",
+      "category": "plat"
+    },
+    {
+      "ean": "3041091733191",
+      "name": "Pot carotte haricots verts Blédina 200 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3254637006240",
+      "name": "Jambonneau",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3048431001576",
+      "name": "Vittel 1 L",
+      "category": "boisson"
+    },
+    {
+      "ean": "3254637007179",
+      "name": "Pâté basque piquant",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3254637007162",
+      "name": "Pâté basque",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3083681143126",
+      "name": "Haricots verts bio 58 cl",
+      "category": "légume"
+    },
+    {
+      "ean": "3254637001313",
+      "name": "Pâté basque espelette",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3083681143157",
+      "name": "Lentilles bio 58 cl",
+      "category": "légume"
+    },
+    {
+      "ean": "3254637003126",
+      "name": "Pâté basque cèpes",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3083681143188",
+      "name": "Pois chiches bio 58 cl",
+      "category": "légume"
+    },
+    {
+      "ean": "3254637001542",
+      "name": "Boudin basque 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3254637011206",
+      "name": "Pâté basque aux 4",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3254637000569",
+      "name": "Porc fermier 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "7613287145925",
+      "name": "Chocapic Bio 350 g",
+      "category": "céréales"
+    },
+    {
+      "ean": "3254637005021",
+      "name": "Pâté de campagne",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "7613287203052",
+      "name": "Ricoré original 260 g",
+      "category": "boisson"
+    },
+    {
+      "ean": "3254637005854",
+      "name": "Pâté landais 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "8000500364680",
+      "name": "Nutella 750 g",
+      "category": "pâte à tartiner"
+    },
+    {
+      "ean": "3482970003309",
+      "name": "Pâté landais au foie",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "8002270015809",
+      "name": "San Pellegrino gazeuse 1 L",
+      "category": "boisson"
+    },
+    {
+      "ean": "3482970003002",
+      "name": "Pâté de canard",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3041091733719",
+      "name": "Pot ratatouille semoule Blédina 200 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3482970003019",
+      "name": "Pâté basque",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3041091733818",
+      "name": "Pot carotte pomme de terre Blédina 400 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3482970003057",
+      "name": "Pâté basque piment",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "7613287188540",
+      "name": "Nesquik 470 g",
+      "category": "cacao"
+    },
+    {
+      "ean": "3482970003095",
+      "name": "Grattons de canard",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3041091733146",
+      "name": "Pot brocoli pomme de terre veau Blédina 200 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3482970003101",
+      "name": "Pâté de tête",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3041091733177",
+      "name": "Pot courgette poulet Blédina 200 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3482970003088",
+      "name": "Boudin piment",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3041091733207",
+      "name": "Pot poulet fleur de légumes Blédina 200 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3527020001727",
+      "name": "Axoa de bœuf",
+      "category": "plat"
+    },
+    {
+      "ean": "3041091733726",
+      "name": "Pot poire épinard Blédina 200 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3527020001710",
+      "name": "Axoa de veau 380 g",
+      "category": "plat"
+    },
+    {
+      "ean": "3527020000621",
+      "name": "Lot 2 pâtés 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3041091733184",
+      "name": "Pot tomate semoule Blédina 200 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3527020000195",
+      "name": "Boudin 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3527020000126",
+      "name": "Pâté de foie confit",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3527020000188",
+      "name": "Pâté basque 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3527020000287",
+      "name": "Pâté basque piment 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3265470031726",
+      "name": "Huile d’olive bio Puget 50 cl",
+      "category": "huile"
+    },
+    {
+      "ean": "3519622120005",
+      "name": "Haricots cuisinés",
+      "category": "plat"
+    },
+    {
+      "ean": "3041091733832",
+      "name": "Compote pomme nectarine banane Blédina 400 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3519622420006",
+      "name": "Piperade basquaise",
+      "category": "plat"
+    },
+    {
+      "ean": "3571371022979",
+      "name": "Croquets tomate 200 g",
+      "category": "apéritif"
+    },
+    {
+      "ean": "3519623710007",
+      "name": "Lentilles saucisse",
+      "category": "plat"
+    },
+    {
+      "ean": "3265470058563",
+      "name": "Huile de tournesol bio 50 cl",
+      "category": "huile"
+    },
+    {
+      "ean": "3519623530025",
+      "name": "Axoa émincé de veau",
+      "category": "plat"
+    },
+    {
+      "ean": "3041091733849",
+      "name": "Compote pomme poire Blédina 400 g",
+      "category": "bébé"
+    },
+    {
+      "ean": "3519623520002",
+      "name": "Cassoulet confit",
+      "category": "plat"
+    },
+    {
+      "ean": "3519622000253",
+      "name": "Haricots coco",
+      "category": "légume"
+    },
+    {
+      "ean": "3571371022986",
+      "name": "Croquets fromage 200 g",
+      "category": "apéritif"
+    },
+    {
+      "ean": "3519622510004",
+      "name": "Sauce tomate",
+      "category": "sauce"
+    },
+    {
+      "ean": "3770013592010",
+      "name": "Mélange fruits sportif 400 g",
+      "category": "épicerie"
+    },
+    {
+      "ean": "3519622520003",
+      "name": "Sauce tomate piquante",
+      "category": "sauce"
+    },
+    {
+      "ean": "3770013592041",
+      "name": "Chouchous romarin 350 g",
+      "category": "apéritif"
+    },
+    {
+      "ean": "3519622000246",
+      "name": "Raviolis de canard",
+      "category": "plat"
+    },
+    {
+      "ean": "3571371022993",
+      "name": "Croquets olives 200 g",
+      "category": "apéritif"
+    },
+    {
+      "ean": "3276341240031",
+      "name": "Tripes à la basquaise",
+      "category": "plat"
+    },
+    {
+      "ean": "3760084451453",
+      "name": "Axoa de veau 375 g",
+      "category": "plat"
+    },
+    {
+      "ean": "3033491659959",
+      "name": "Danone brassé nature 450 g",
+      "category": "laitier"
+    },
+    {
+      "ean": "3760084451675",
+      "name": "Axoa de volaille 380 g",
+      "category": "plat"
+    },
+    {
+      "ean": "3276341230025",
+      "name": "Rillettes de canard",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3276341210638",
+      "name": "Chichon piment d’Espelette",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3276341210034",
+      "name": "Pâté pays basque",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3760084451071",
+      "name": "Confiture cerise 250 g",
+      "category": "épicerie"
+    },
+    {
+      "ean": "3760084451644",
+      "name": "Jambonade 190 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3760084451620",
+      "name": "Pâté basque piment",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3760084451606",
+      "name": "Boudin basque",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3701557301462",
+      "name": "Piperade basquaise",
+      "category": "plat"
+    },
+    {
+      "ean": "3701557301448",
+      "name": "Axoa de veau 380 g",
+      "category": "plat"
+    },
+    {
+      "ean": "3701557301523",
+      "name": "Chipirons à la basque",
+      "category": "plat"
+    },
+    {
+      "ean": "3701557301301",
+      "name": "Pâté Ximista 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3701557301257",
+      "name": "Pâté basque piment",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3701557301288",
+      "name": "Boudin basque 180 g",
+      "category": "charcuterie"
+    },
+    {
+      "ean": "3760354340241",
+      "name": "Blanquette de légumes pâtes 730 g",
+      "category": "plat"
+    },
+    {
+      "ean": "3760354340258",
+      "name": "Bourguignon de légumes 730 g",
+      "category": "plat"
+    }
+  ]
+}

@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/utils/*.test.ts",
     "test:rules": "firebase emulators:exec --config firebase.test.json --only firestore --project demo-eat-rules \"node --test scripts/firestore-rules.test.mjs\"",
-    "test:e2e": "node scripts/browser-smoke.mjs"
+    "test:e2e": "node scripts/browser-smoke.mjs",
+    "benchmark:catalog": "tsx scripts/benchmark-food-catalog.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

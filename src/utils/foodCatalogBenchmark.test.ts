@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isValidGtin, nutrientCompleteness, ciqualCandidateScore, summarizeBenchmark, type BenchmarkResult } from '../services/foodCatalogBenchmark';
+test('validates GTIN check digits and rejects malformed codes',()=>{assert.equal(isValidGtin('3057640257773'),true);assert.equal(isValidGtin('3057640257774'),false);assert.equal(isValidGtin('12'),false);});
+test('counts only present numeric nutrition fields',()=>{assert.equal(nutrientCompleteness({energy:0,proteins:1,fat:2}),3);assert.equal(nutrientCompleteness(undefined),0);});
+test('CIQUAL matching is a generic-name candidate, not barcode identity',()=>{assert.ok(ciqualCandidateScore('Cassoulet végétarien 850 g','Cassoulet végétarien')>0.5);assert.equal(ciqualCandidateScore('Coca-Cola Zero','Poulet rôti'),0);});
+test('aggregates exact catalogue coverage without counting CIQUAL candidates as barcode hits',()=>{const rows:BenchmarkResult[]=[{ean:'1',expectedName:'A',category:'x',openfoodfacts:{status:'found',nutrients:{energy:0}},usda:{status:'not_found'},ciqualCandidate:{name:'A',score:1,code:'1'}},{ean:'2',expectedName:'B',category:'x',openfoodfacts:{status:'not_found'},usda:{status:'skipped_quota'},ciqualCandidate:{name:'B',score:1,code:'2'}}];const summary=summarizeBenchmark(rows);assert.equal(summary.combinedExact,1);assert.equal(summary.withEnergy,1);assert.equal(summary.ciqualGenericCandidates,2);assert.equal(summary.usda.skippedQuota,1);});
