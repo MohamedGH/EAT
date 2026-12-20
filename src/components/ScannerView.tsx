@@ -11,6 +11,22 @@ interface BarcodeDetectorLike {
 interface TextDetectorLike {
   detect(source: ImageBitmap): Promise<Array<{ rawValue?: string }>>;
 }
+type TesseractWorker = { recognize: (image: ImageBitmap) => Promise<{ data: { text?: string } }>; terminate: () => Promise<unknown> };
+type TesseractApi = { createWorker: (languages: string, oem?: number, options?: Record<string, unknown>) => Promise<TesseractWorker> };
+let tesseractLoad: Promise<TesseractApi> | null = null;
+function loadTesseract(): Promise<TesseractApi> {
+  const existing = (window as unknown as { Tesseract?: TesseractApi }).Tesseract;
+  if (existing) return Promise.resolve(existing);
+  if (!tesseractLoad) tesseractLoad = new Promise<TesseractApi>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/tesseract.min.js';
+    script.async = true; script.crossOrigin = 'anonymous';
+    script.onload = () => { const api = (window as unknown as { Tesseract?: TesseractApi }).Tesseract; api ? resolve(api) : reject(new Error('Le moteur OCR est chargé mais indisponible.')); };
+    script.onerror = () => reject(new Error('Impossible de télécharger le moteur OCR. Vérifiez votre connexion puis réessayez.'));
+    document.head.appendChild(script);
+  }).catch(error => { tesseractLoad = null; throw error; });
+  return tesseractLoad;
+}
 interface ScannerViewProps {
   onAddToJournal: (item: CatalogItem) => void;
 }
@@ -71,13 +87,9 @@ function extractBarcode(value: string): string {
   return value.replace(/\D/g, '');
 }
 function parseLabelNutrition(text: string): Nutriments {
-  const find = (pattern: RegExp): number | undefined => {
-    const match = text.match(pattern);
-    return match ? Number(match[1].replace(',', '.')) : undefined;
-  };
+  const find = (pattern: RegExp): number | undefined => { const match = text.match(pattern); return match ? Number(match[1].replace(',', '.')) : undefined; };
   const result: Nutriments = {};
-  const energy = find(/(?:énergie|energy)[^\d]{0,28}(\d+(?:[,.]\d+)?)[^\d]{0,8}kcal/i)
-    ?? find(/(\d+(?:[,.]\d+)?)[^\d]{0,4}kcal/i);
+  const energy = find(/(?:énergie|energy)[^\d]{0,28}(\d+(?:[,.]\d+)?)[^\d]{0,8}kcal/i) ?? find(/(\d+(?:[,.]\d+)?)[^\d]{0,4}kcal/i);
   const fields: Array<[string, RegExp]> = [
     ['proteins_100g', /(?:protéines|proteines|protein)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
     ['carbohydrates_100g', /(?:glucides|carbohydrates)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
@@ -86,12 +98,20 @@ function parseLabelNutrition(text: string): Nutriments {
     ['sugars_100g', /(?:dont[^\n]{0,18})?sucres?[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
     ['fiber_100g', /(?:fibres|fiber)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
     ['salt_100g', /(?:sel|salt)[^\d]{0,24}(\d+(?:[,.]\d+)?)/i],
+    ['calcium_100g', /calcium[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['magnesium_100g', /magn[eé]sium[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['potassium_100g', /potassium[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['sodium_100g', /sodium[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['phosphorus_100g', /(?:phosphore|phosphorus)[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['iron_100g', /(?:fer|iron)[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['zinc_100g', /zinc[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['copper_100g', /(?:cuivre|copper)[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['manganese_100g', /(?:mangan[eè]se|manganese)[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}mg/i],
+    ['iodine_100g', /(?:iode|iodine)[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}(?:µg|μg|mcg)/i],
+    ['selenium_100g', /(?:s[eé]l[eé]nium|selenium)[^\d]{0,24}(\d+(?:[,.]\d+)?)[^\n]{0,5}(?:µg|μg|mcg)/i],
   ];
   if (energy !== undefined) result['energy-kcal_100g'] = energy;
-  for (const [key, pattern] of fields) {
-    const value = find(pattern);
-    if (value !== undefined) result[key] = value;
-  }
+  for (const [key, pattern] of fields) { const value = find(pattern); if (value !== undefined) result[key] = value; }
   return result;
 }
 export function ScannerView({ onAddToJournal }: ScannerViewProps) {
@@ -207,27 +227,33 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
         const found = (await detector.detect(bitmap)).find((item) => item.rawValue)?.rawValue;
         if (found) { bitmap.close(); await findBarcode(found); return; }
       }
-      const TextDetector = (window as unknown as { TextDetector?: new () => TextDetectorLike }).TextDetector;
-      if (TextDetector) {
-        setOcrAvailable(true);
-        const lines = await new TextDetector().detect(bitmap);
-        const text = lines.map((line) => line.rawValue || '').filter(Boolean).join('\n');
-        setRecognizedText(text);
-        const firstUsefulLine = text.split('\\n').map((line) => line.trim()).find((line) => line.length >= 3);
-        if (firstUsefulLine) setQuery(firstUsefulLine.slice(0, 100));
-        if (mode === 'label') {
-          const values = parseLabelNutrition(text);
-          if (typeof values['energy-kcal_100g'] === 'number' && /100\\s?(?:g|ml)/i.test(text)) {
-            setSelected({ product_name: firstUsefulLine || 'Produit photographié', nutriments: values, nutritionSource: 'manual_label', retrievedAt: new Date().toISOString(), sourceReference: 'Étiquette photographiée et lue localement par OCR', confidence: 'label' });
-            setError(null);
-          } else {
-            setError('Texte reconnu, mais les calories ou la colonne pour 100 g / 100 ml sont absentes. Vérifiez le cadrage ou recherchez le produit par son nom.');
-          }
-        }
-      } else {
+      setOcrAvailable(true);
+      setBusy(true);
+      try {
+        const api = await loadTesseract();
+        const worker = await api.createWorker('fra+eng', 1, {
+          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@6/dist/worker.min.js',
+          corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@6',
+          langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+        });
+        try {
+          const result = await worker.recognize(bitmap);
+          const text = result.data.text?.trim() || '';
+          setRecognizedText(text);
+          const firstUsefulLine = text.split(/\r?\n/).map(line => line.trim()).find(line => line.length >= 3);
+          if (firstUsefulLine && mode === 'package') setQuery(firstUsefulLine.slice(0, 100));
+          if (mode === 'label') {
+            const values = parseLabelNutrition(text);
+            if (typeof values['energy-kcal_100g'] === 'number' && /100\s?(?:g|ml)/i.test(text)) {
+              setSelected({ product_name: firstUsefulLine || 'Produit photographié', nutriments: values, nutritionSource: 'manual_label', retrievedAt: new Date().toISOString(), sourceReference: 'Étiquette photographiée et lue localement par OCR (Tesseract.js)', confidence: 'label' });
+              setError(null);
+            } else setError('Texte lu, mais les calories ou la référence pour 100 g / 100 ml sont introuvables. Vérifiez les valeurs reconnues avant validation.');
+          } else if (!text) setError('Aucun texte lisible détecté. Rapprochez la photo du texte et améliorez l’éclairage.');
+        } finally { await worker.terminate(); }
+      } catch (ocrError) {
         setOcrAvailable(false);
-        setError('Photo chargée. La lecture automatique du texte n’est pas disponible dans ce navigateur : saisissez le nom du produit ou les valeurs de l’étiquette.');
-      }
+        setError(ocrError instanceof Error ? ocrError.message : 'La reconnaissance du texte a échoué. Vous pouvez saisir les valeurs manuellement.');
+      } finally { setBusy(false); }
       bitmap.close();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Impossible de lire cette image.');
@@ -286,13 +312,13 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
             <div className="rounded-2xl border border-dashed border-[#cbd8c7] bg-[#f9faf6] p-5 text-center">
               <ImagePlus className="mx-auto h-8 w-8 text-[#4c7859]" />
               <h2 className="mt-2 text-sm font-bold text-[#263b2d]">{mode === 'package' ? 'Photographier le devant de l’emballage' : 'Photographier le tableau nutritionnel'}</h2>
-              <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-[#7b887d]">{mode === 'package' ? 'Le code-barres est détecté en priorité. Si aucun code n’est visible, le texte peut être reconnu par le navigateur.' : 'Prenez une photo nette, cadrée sur les valeurs pour 100 g ou 100 ml.'}</p>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-[#7b887d]">{mode === 'package' ? 'Le code-barres est détecté en priorité. Sinon, le texte est lu avec un moteur OCR exécuté dans le navigateur.' : 'Prenez une photo nette du tableau. L’OCR lit le français et l’anglais ; vérifiez les valeurs avant validation.'}</p>
               <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void processPhoto(file); event.currentTarget.value = ''; }} />
               <button type="button" onClick={() => fileRef.current?.click()} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white"><Camera className="h-4 w-4" /> Prendre une photo / choisir une image</button>
             </div>
             {photoUrl && <img src={photoUrl} alt="Photo du produit ou de son étiquette" className="mx-auto max-h-64 rounded-xl border border-[#e4eadf] object-contain" />}
             {recognizedText && <div className="rounded-xl border border-[#e4eadf] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-[#718075]">Texte reconnu par le navigateur</p><pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap text-xs text-[#536357]">{recognizedText}</pre></div>}
-            {ocrAvailable === false && <p className="text-xs text-[#7b887d]">La photo reste disponible comme référence. La reconnaissance OCR dépend des capacités du navigateur ; vous pouvez rechercher le nom ci-dessous.</p>}
+            {ocrAvailable === false && <p className="text-xs text-[#7b887d]">La photo reste disponible comme référence. Si le moteur OCR ne peut pas être téléchargé, vous pouvez saisir le nom ou les valeurs manuellement.</p>}
             <form onSubmit={(event) => { event.preventDefault(); void searchByName(); }} className="flex flex-col gap-2 sm:flex-row">
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom du produit ou marque (ex. yaourt Danone)" aria-label="Nom du produit" className="field-control min-w-0 flex-1" />
               <button disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-5 text-xs font-bold text-white disabled:opacity-50"><Search className="h-4 w-4" /> Rechercher</button>
