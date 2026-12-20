@@ -39,7 +39,7 @@ function mapProduct(product: FoodProduct): CatalogItem {
   };
 }
 function sourceLabel(source: FoodProduct['nutritionSource']): string {
-  return source === 'openfoodfacts' ? 'Open Food Facts' : source === 'ciqual' ? 'CIQUAL · ANSES 2025' : 'USDA FoodData Central';
+  return source === 'openfoodfacts' ? 'Open Food Facts' : source === 'ciqual' ? 'CIQUAL · ANSES 2025' : source === 'manual_label' ? 'Étiquette · OCR local' : 'USDA FoodData Central';
 }
 function readNutriValue(values: Nutriments | undefined, key: string): string {
   const value = nutrient(values, key);
@@ -202,7 +202,7 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
         if (mode === 'label') {
           const values = parseLabelNutrition(text);
           if (typeof values['energy-kcal_100g'] === 'number' && /100\\s?(?:g|ml)/i.test(text)) {
-            setSelected({ product_name: firstUsefulLine || 'Produit photographié', nutriments: values });
+            setSelected({ product_name: firstUsefulLine || 'Produit photographié', nutriments: values, nutritionSource: 'manual_label', retrievedAt: new Date().toISOString(), sourceReference: 'Étiquette photographiée et lue localement par OCR', confidence: 'label' });
             setError(null);
           } else {
             setError('Texte reconnu, mais les calories ou la colonne pour 100 g / 100 ml sont absentes. Vérifiez le cadrage ou recherchez le produit par son nom.');
@@ -221,6 +221,8 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
   const chooseProduct = (product: FoodProduct) => setSelected(product);
   const addSelected = () => {
     if (!selected) return;
+    const energy = nutrient(selected.nutriments, 'energy-kcal_100g', 'energy-kcal_value') ?? ((nutrient(selected.nutriments, 'energy_100g') ?? Number.NaN) / 4.184);
+    if (!Number.isFinite(energy)) { setError('Valeur énergétique absente : vérifiez l’étiquette ou choisissez une fiche qui renseigne les calories. Aucune valeur n’a été remplacée par zéro.'); return; }
     onAddToJournal(mapProduct(selected));
   };
 
