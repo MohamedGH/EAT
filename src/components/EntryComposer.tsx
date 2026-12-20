@@ -70,6 +70,9 @@ export function EntryComposer({
   const [weightMode, setWeightMode] = useState<WeightMode>('auto');
   const [manualWeight, setManualWeight] = useState('100');
   const [kcalPer100, setKcalPer100] = useState('150');
+  const [nutritionSource, setNutritionSource] = useState<CatalogItem['nutritionSource']>();
+  const [nutritionSourceReference, setNutritionSourceReference] = useState<string>();
+  const [nutritionRetrievedAt, setNutritionRetrievedAt] = useState<string>();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -95,6 +98,9 @@ export function EntryComposer({
       setWeightMode(editingEntry.weightMode);
       setManualWeight(String(editingEntry.totalWeight));
       setKcalPer100(String(editingEntry.kcalPer100));
+      setNutritionSource(editingEntry.nutritionSource);
+      setNutritionSourceReference(editingEntry.nutritionSourceReference);
+      setNutritionRetrievedAt(editingEntry.nutritionRetrievedAt);
       setErrorMsg(null);
       setShowSuggestions(false);
       return;
@@ -115,6 +121,9 @@ export function EntryComposer({
       return;
     }
 
+    setNutritionSource(undefined);
+    setNutritionSourceReference(undefined);
+    setNutritionRetrievedAt(undefined);
     setMealId(prefillMealId ?? undefined);
     setCategory(prefillCategory);
     setDateKey(defaultDateKey);
@@ -232,6 +241,9 @@ export function EntryComposer({
     setUnitLabel(item.unitLabel);
     setUnitWeight(String(item.defaultWeightPerUnit));
     setKcalPer100(String(item.kcalPer100));
+    setNutritionSource(item.nutritionSource);
+    setNutritionSourceReference(item.nutritionSourceReference);
+    setNutritionRetrievedAt(item.nutritionRetrievedAt);
     setWeightMode('auto');
     setManualWeight(String(computeAutoWeight(qty, item.defaultWeightPerUnit)));
     setShowSuggestions(false);
@@ -272,6 +284,9 @@ export function EntryComposer({
       totalWeight,
       kcalPer100: safeKcalPer100,
       totalCalories,
+      ...(nutritionSource ? { nutritionSource } : {}),
+      ...(nutritionSourceReference ? { nutritionSourceReference } : {}),
+      ...(nutritionRetrievedAt ? { nutritionRetrievedAt } : {}),
     };
 
     try {

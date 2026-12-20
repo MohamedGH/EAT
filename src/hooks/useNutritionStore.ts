@@ -126,6 +126,9 @@ function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEnt
     totalWeight: Number(data.totalWeight),
     kcalPer100: Number(data.kcalPer100),
     totalCalories: Number(data.totalCalories),
+    ...(typeof data.nutritionSource === 'string' ? { nutritionSource: data.nutritionSource as IntakeEntry['nutritionSource'] } : {}),
+    ...(typeof data.nutritionSourceReference === 'string' ? { nutritionSourceReference: data.nutritionSourceReference } : {}),
+    ...(typeof data.nutritionRetrievedAt === 'string' ? { nutritionRetrievedAt: data.nutritionRetrievedAt } : {}),
   };
 }
 
@@ -143,6 +146,9 @@ export interface NewEntryPayload {
   totalWeight: number;
   kcalPer100: number;
   totalCalories: number;
+  nutritionSource?: IntakeEntry['nutritionSource'];
+  nutritionSourceReference?: string;
+  nutritionRetrievedAt?: string;
 }
 
 export interface NewCustomItemPayload {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Download ANSES-Ciqual 2025 XLSX and create a compact public JSON search index."""
-import io, json, re, sys, urllib.request
+import io, json, re, sys, urllib.request, unicodedata
 from pathlib import Path
 from openpyxl import load_workbook
 API="https://entrepot.recherche.data.gouv.fr"
@@ -9,7 +9,7 @@ OUT=Path("public/data/ciqual-2025.json")
 def get_json(url):
  req=urllib.request.Request(url,headers={"User-Agent":"EAT-food-catalog/1.0","Accept":"application/json"})
  with urllib.request.urlopen(req,timeout=60) as res:return json.load(res)
-def norm(value):return re.sub(r"[^a-z0-9]+"," ",str(value or "").lower()).strip()
+def norm(value):return re.sub(r"[^a-z0-9]+"," ",unicodedata.normalize("NFKD",str(value or "")).encode("ascii","ignore").decode().lower()).strip()
 def main():
  data=get_json(f"{API}/api/datasets/:persistentId/versions/:latest/files?persistentId={PID}")
  file=next((x for x in data.get("data",[]) if str(x.get("dataFile",{}).get("filename","")).lower().endswith(".xlsx")),None)

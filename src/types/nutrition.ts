@@ -45,6 +45,9 @@ export interface CatalogItem {
   unitLabel: string;
   defaultWeightPerUnit: number;
   kcalPer100: number;
+  nutritionSource?: 'openfoodfacts' | 'ciqual' | 'usda' | 'manual_label';
+  nutritionSourceReference?: string;
+  nutritionRetrievedAt?: string;
   isCustom?: boolean;
 }
 
@@ -64,6 +67,9 @@ export interface IntakeEntry {
   totalWeight: number; // g or ml
   kcalPer100: number;
   totalCalories: number;
+  nutritionSource?: 'openfoodfacts' | 'ciqual' | 'usda' | 'manual_label';
+  nutritionSourceReference?: string;
+  nutritionRetrievedAt?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

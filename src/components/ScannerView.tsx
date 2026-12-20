@@ -36,6 +36,9 @@ function mapProduct(product: FoodProduct): CatalogItem {
     unitLabel: product.categories_tags?.some((tag) => /beverages|drinks|boissons/i.test(tag)) ? 'verre' : 'portion',
     defaultWeightPerUnit: 100,
     kcalPer100: Math.max(0, Math.min(950, Math.round(kcal))),
+    nutritionSource: product.nutritionSource,
+    nutritionSourceReference: product.sourceReference,
+    nutritionRetrievedAt: product.retrievedAt,
   };
 }
 function sourceLabel(source: FoodProduct['nutritionSource']): string {
