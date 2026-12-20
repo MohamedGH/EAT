@@ -125,7 +125,7 @@ function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEnt
     weightMode: data.weightMode === 'manual' ? 'manual' : 'auto',
     totalWeight: Number(data.totalWeight),
     kcalPer100: Number(data.kcalPer100),
-    totalCalories: Number(data.totalCalories),
+    totalCalories: Number(data.totalCalories),\n    ...(data.micronutrientsPer100 && typeof data.micronutrientsPer100 === 'object' ? { micronutrientsPer100: data.micronutrientsPer100 as MicronutrientsPer100 } : {}),
     ...(typeof data.nutritionSource === 'string' ? { nutritionSource: data.nutritionSource as IntakeEntry['nutritionSource'] } : {}),
     ...(typeof data.nutritionSourceReference === 'string' ? { nutritionSourceReference: data.nutritionSourceReference } : {}),
     ...(typeof data.nutritionRetrievedAt === 'string' ? { nutritionRetrievedAt: data.nutritionRetrievedAt } : {}),
