@@ -534,9 +534,10 @@ export function useNutritionStore() {
         if (!mealSnapshot.exists()) return 'Ce repas n’existe plus.';
         const userEntries = await getDocs(query(collection(db, entriesPath), where('userId', '==', user.uid)));
         const linkedDocs = userEntries.docs.filter((entryDoc) => entryDoc.data().mealId === id);
-        for (let offset = 0; offset < linkedDocs.length; offset += 450) {
+        if (linkedDocs.length <= 499) {
           const batch = writeBatch(db);
-          for (const entryDoc of linkedDocs.slice(offset, offset + 450)) {
+          batch.update(doc(db, mealPath), { ...normalized, updatedAt: serverTimestamp() });
+          for (const entryDoc of linkedDocs) {
             batch.update(entryDoc.ref, {
               dateKey: draft.dateKey,
               timeStr: draft.timeStr,
@@ -545,11 +546,21 @@ export function useNutritionStore() {
             });
           }
           await batch.commit();
+        } else {
+          for (let offset = 0; offset < linkedDocs.length; offset += 450) {
+            const batch = writeBatch(db);
+            if (offset === 0) batch.update(doc(db, mealPath), { ...normalized, updatedAt: serverTimestamp() });
+            for (const entryDoc of linkedDocs.slice(offset, offset + 450)) {
+              batch.update(entryDoc.ref, {
+                dateKey: draft.dateKey,
+                timeStr: draft.timeStr,
+                mealMoment: draft.mealMoment,
+                updatedAt: serverTimestamp(),
+              });
+            }
+            await batch.commit();
+          }
         }
-        await updateDoc(doc(db, mealPath), {
-          ...normalized,
-          updatedAt: serverTimestamp(),
-        });
         const linkedIds = new Set(linkedDocs.map((item) => item.id));
         const syncEntries = (items: IntakeEntry[]) => items.map((entry) => linkedIds.has(entry.id)
           ? { ...entry, dateKey: draft.dateKey, timeStr: draft.timeStr, mealMoment: draft.mealMoment }
@@ -584,12 +595,19 @@ export function useNutritionStore() {
       try {
         const userEntries = await getDocs(query(collection(db, entriesPath), where('userId', '==', user.uid)));
         const linkedDocs = userEntries.docs.filter((entryDoc) => entryDoc.data().mealId === id);
-        for (let offset = 0; offset < linkedDocs.length; offset += 450) {
+        if (linkedDocs.length <= 499) {
           const batch = writeBatch(db);
-          for (const entryDoc of linkedDocs.slice(offset, offset + 450)) batch.delete(entryDoc.ref);
+          for (const entryDoc of linkedDocs) batch.delete(entryDoc.ref);
+          batch.delete(doc(db, mealPath));
           await batch.commit();
+        } else {
+          for (let offset = 0; offset < linkedDocs.length; offset += 450) {
+            const batch = writeBatch(db);
+            for (const entryDoc of linkedDocs.slice(offset, offset + 450)) batch.delete(entryDoc.ref);
+            await batch.commit();
+          }
+          await deleteDoc(doc(db, mealPath));
         }
-        await deleteDoc(doc(db, mealPath));
         const linkedIds = new Set(linkedDocs.map((item) => item.id));
         setEntries((previous) => previous.filter((entry) => !linkedIds.has(entry.id)));
         setOlderEntries((previous) => previous.filter((entry) => !linkedIds.has(entry.id)));
