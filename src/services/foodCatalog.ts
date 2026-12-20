@@ -11,6 +11,12 @@ export interface CiqualRow {
   alim_code: string; alim_nom_fr: string; energie_kcal_100g?: number | null;
   proteines_g_100g?: number | null; glucides_g_100g?: number | null; lipides_g_100g?: number | null;
   sucres_g_100g?: number | null; fibres_g_100g?: number | null; sel_g_100g?: number | null;
+  calcium_mg_100g?: number | null; magnesium_mg_100g?: number | null;
+  potassium_mg_100g?: number | null; sodium_mg_100g?: number | null;
+  phosphorus_mg_100g?: number | null; fer_mg_100g?: number | null;
+  zinc_mg_100g?: number | null; cuivre_mg_100g?: number | null;
+  manganese_mg_100g?: number | null; iode_µg_100g?: number | null;
+  selenium_µg_100g?: number | null;
 }
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 interface Options { fetcher?: Fetcher; ciqualRows?: CiqualRow[]; now?: () => Date; }
@@ -58,7 +64,14 @@ function fromUsda(raw: Record<string, unknown>, now: () => Date): FoodCatalogPro
   const nutrients = Array.isArray(raw.foodNutrients) ? raw.foodNutrients as Array<Record<string, unknown>> : [];
   const find = (id: string) => number(nutrients.find(n => String(n.nutrientNumber || n.number || '') === id)?.value);
   const mapped: FoodNutriments = {};
-  const fields: Array<[string, string]> = [['1008','energy-kcal_100g'],['1003','proteins_100g'],['1005','carbohydrates_100g'],['1004','fat_100g'],['2000','sugars_100g'],['1079','fiber_100g']];
+  const fields: Array<[string, string]> = [
+    ['1008','energy-kcal_100g'],['1003','proteins_100g'],['1005','carbohydrates_100g'],
+    ['1004','fat_100g'],['2000','sugars_100g'],['1079','fiber_100g'],
+    ['1087','calcium_100g'],['1090','magnesium_100g'],['1092','potassium_100g'],
+    ['1093','sodium_100g'],['1091','phosphorus_100g'],['1089','iron_100g'],
+    ['1095','zinc_100g'],['1098','copper_100g'],['1101','manganese_100g'],
+    ['1100','iodine_100g'],['1103','selenium_100g'],
+  ];
   for (const [id,key] of fields) { const value=find(id); if(value!==undefined) mapped[key]=value; }
   const sodium=find('1093'); if(sodium!==undefined) mapped.salt_100g=sodium*2.5/1000;
   const gtin=String(raw.gtinUpc||'').replace(/\D/g,'');
