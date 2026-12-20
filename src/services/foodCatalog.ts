@@ -124,8 +124,42 @@ export async function searchFoodProducts(query: string, options: Options = {}): 
   for(const raw of off?.products||[]){const item=fromOff(raw,now);if(item)results.push(item);}
   for(const raw of usda?.foods||[]){const item=fromUsda(raw,now);if(item)results.push(item);}
   const needle=normalize(term);
-  results.push(...ciqual.filter(row=>normalize(row.alim_nom_fr).includes(needle)).slice(0,8).map(row=>fromCiqual(row,now)));
+  const tokens=needle.split(/\\s+/).filter(token=>token.length>1);
+  const score=(item:FoodCatalogProduct):number=>{
+    const name=normalize(item.product_name_fr||item.product_name||'');
+    const brand=normalize(item.brands||'');
+    const full=normalize(`${name} ${brand}`);
+    if(!name)return 0;
+    let points=0;
+    if(name===needle)points+=120;
+    else if(name.startsWith(needle))points+=90;
+    else if(name.includes(needle))points+=70;
+    if(brand===needle)points+=65;
+    else if(brand.includes(needle))points+=35;
+    const matched=tokens.filter(token=>full.split(' ').some(word=>word===token||word.startsWith(token))).length;
+    points+=tokens.length?matched/tokens.length*55:0;
+    if(tokens.length>1&&matched===tokens.length)points+=20;
+    if(item.nutritionSource==='openfoodfacts'&&item.image_url)points+=3;
+    if(item.nutriments&&Object.keys(item.nutriments).length>=5)points+=2;
+    return points;
+  };
+  const ciqualMatches=ciqual.map(row=>({row,points:(()=>{
+    const name=normalize(row.alim_nom_fr);
+    if(name===needle)return 120;
+    if(name.startsWith(needle))return 90;
+    if(name.includes(needle))return 70;
+    const words=name.split(' ');
+    const matched=tokens.filter(token=>words.some(word=>word===token||word.startsWith(token))).length;
+    return tokens.length?matched/tokens.length*55:0;
+  })()})).filter(match=>match.points>=35).sort((a,b)=>b.points-a.points).slice(0,8);
+  results.push(...ciqualMatches.map(({row})=>fromCiqual(row,now)));
   const seen=new Set<string>();
-  return results.filter(item=>{const key=item.code?`ean:${item.code}`:`${normalize(item.product_name||'')}|${item.nutritionSource}`;if(seen.has(key))return false;seen.add(key);return true;}).slice(0,20);
+  return results
+    .map((item,index)=>({item,index,points:score(item)}))
+    .filter(result=>result.points>=35)
+    .sort((a,b)=>b.points-a.points||a.index-b.index)
+    .filter(({item})=>{const key=item.code?`ean:${item.code.replace(/^0+(?=\\d)/,'')}`:`${normalize(item.product_name||'')}|${item.nutritionSource}`;if(seen.has(key))return false;seen.add(key);return true;})
+    .slice(0,20)
+    .map(({item})=>item);
 }
 export function resetCiqualCacheForTests(){ciqualCache=null;}
