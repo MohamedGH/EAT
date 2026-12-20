@@ -64,10 +64,8 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onUpdat
     setEditingMeal(meal); setName(meal.name); setMoment(meal.mealMoment);
     setTime(meal.timeStr); setDateKey(meal.dateKey); setError(null); setFormOpen(true);
   };
-  const removeMeal = async (meal: MealRecord, itemCount: number) => {
-    const details = itemCount > 0
-      ? 'Ce repas contient ' + itemCount + ' aliment(s) ou boisson(s). Ils seront également supprimés du journal. Cette action est irréversible.\n\nSupprimer le repas et son contenu ?'
-      : 'Supprimer ce repas ? Cette action est irréversible.';
+  const removeMeal = async (meal: MealRecord) => {
+    const details = 'Tous les aliments et boissons associés à ce repas seront également supprimés du journal. Cette action est irréversible.\\n\\nSupprimer le repas et son contenu ?';
     if (!window.confirm(details)) return;
     setDeletingMeal(meal.id); setError(null);
     try { const result = await onDeleteMeal(meal.id); if (result) setError(result); }
@@ -83,8 +81,8 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onUpdat
           <h2 className="mt-1 font-display text-base font-bold text-slate-900">{editingMeal ? 'Modifier le repas' : 'Composer un repas'}</h2>
           <p className="mt-1 text-xs text-slate-500">Créez le repas, puis ajoutez-y aliments et boissons.</p>
         </div>
-        <button type="button" onClick={() => formOpen ? (setFormOpen(false), setEditingMeal(null), setError(null)) : startCreate()} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#245d3d] px-3 py-2 text-xs font-semibold text-white hover:bg-[#194a30]">
-          <Plus className="h-4 w-4" /> Créer un repas
+        <button type="button" onClick={() => { if (formOpen) { setFormOpen(false); setEditingMeal(null); setError(null); } else { startCreate(); } }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#245d3d] px-3 py-2 text-xs font-semibold text-white hover:bg-[#194a30]">
+          <Plus className="h-4 w-4" /> {formOpen ? 'Fermer' : 'Créer un repas'}
         </button>
       </div>
 
@@ -144,7 +142,7 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onUpdat
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" onClick={() => startEdit(meal)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Pencil className="h-3.5 w-3.5" /> Modifier</button>
-                  <button type="button" disabled={deletingMeal === meal.id} onClick={() => void removeMeal(meal, mealEntries.length)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> {deletingMeal === meal.id ? 'Suppression…' : 'Supprimer'}</button>
+                  <button type="button" disabled={deletingMeal === meal.id} onClick={() => void removeMeal(meal)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> {deletingMeal === meal.id ? 'Suppression…' : 'Supprimer'}</button>
                   <button type="button" onClick={() => onAddFood(meal, 'food')} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Plus className="h-3.5 w-3.5" /> Aliment</button>
                   <button type="button" onClick={() => onAddFood(meal, 'drink')} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-sky-50 px-3 text-xs font-semibold text-sky-800 hover:bg-sky-100"><Coffee className="h-3.5 w-3.5" /> Boisson</button>
                   {mealEntries.length > 0 && (
