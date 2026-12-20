@@ -56,6 +56,23 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onUpdat
     }
   };
 
+  const startCreate = () => {
+    setEditingMeal(null); setName(''); setMoment('lunch'); setTime(currentTime());
+    setDateKey(selectedDate); setError(null); setFormOpen(true);
+  };
+  const startEdit = (meal: MealRecord) => {
+    setEditingMeal(meal); setName(meal.name); setMoment(meal.mealMoment);
+    setTime(meal.timeStr); setDateKey(meal.dateKey); setError(null); setFormOpen(true);
+  };
+  const removeMeal = async (meal: MealRecord, itemCount: number) => {
+    const details = itemCount > 0
+      ? 'Ce repas contient ' + itemCount + ' aliment(s) ou boisson(s). Ils seront également supprimés du journal. Cette action est irréversible.\n\nSupprimer le repas et son contenu ?'
+      : 'Supprimer ce repas ? Cette action est irréversible.';
+    if (!window.confirm(details)) return;
+    setDeletingMeal(meal.id); setError(null);
+    try { const result = await onDeleteMeal(meal.id); if (result) setError(result); }
+    finally { setDeletingMeal(null); }
+  };
   return (
     <section className="surface-card space-y-4 p-4 sm:p-5" data-testid="meals-panel">
       <div className="flex items-center justify-between gap-3">
