@@ -39,6 +39,18 @@ function mapProduct(product: FoodProduct): CatalogItem {
     nutritionSource: product.nutritionSource,
     nutritionSourceReference: product.sourceReference,
     nutritionRetrievedAt: product.retrievedAt,
+    micronutrientsPer100: Object.fromEntries([
+      ['calcium', ['calcium_100g']], ['magnesium', ['magnesium_100g']],
+      ['potassium', ['potassium_100g']], ['sodium', ['sodium_100g']],
+      ['phosphorus', ['phosphorus_100g']], ['iron', ['iron_100g']],
+      ['zinc', ['zinc_100g']], ['copper', ['copper_100g']],
+      ['manganese', ['manganese_100g']], ['iodine', ['iodine_100g']],
+      ['selenium', ['selenium_100g']],
+    ].flatMap(([key, keys]) => {
+      const value = nutrient(product.nutriments, ...(keys as string[]));
+      return value === undefined ? [] : [[key, value]];
+    })),
+
   };
 }
 function sourceLabel(source: FoodProduct['nutritionSource']): string {
