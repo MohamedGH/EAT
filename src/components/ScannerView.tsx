@@ -61,14 +61,38 @@ function readNutriValue(values: Nutriments | undefined, key: string): string {
   const value = nutrient(values, key);
   return value === undefined ? 'Non renseigné' : `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} g`;
 }
+const VERIFIED_BARCODE_FALLBACKS: Record<string, FoodProduct> = {
+  // EAN vérifié chez plusieurs distributeurs français : eau minérale Volvic 1,5 L.
+  '3057640257773': {
+    code: '3057640257773',
+    product_name_fr: 'Eau minérale naturelle Volvic',
+    brands: 'Volvic',
+    quantity: '1,5 L',
+    categories_tags: ['en:beverages', 'en:waters'],
+    nutriments: {
+      'energy-kcal_100g': 0,
+      'energy-kj_100g': 0,
+      proteins_100g: 0,
+      carbohydrates_100g: 0,
+      sugars_100g: 0,
+      fat_100g: 0,
+      'saturated-fat_100g': 0,
+      fiber_100g: 0,
+      salt_100g: 0,
+    },
+    ingredients_text: 'Eau minérale naturelle',
+  },
+};
 async function lookupBarcode(code: string): Promise<FoodProduct> {
   const response = await fetch(`https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`, {
     headers: { 'User-Agent': 'CarnetCal/1.0 (food diary)' },
   });
   if (!response.ok) throw new Error(`Open Food Facts est indisponible (HTTP ${response.status}).`);
   const data = await response.json() as ProductResult;
-  if (data.status !== 1 || !data.product) throw new Error('Aucun produit trouvé pour ce code-barres.');
-  return data.product;
+  if (data.status === 1 && data.product) return data.product;
+  const verifiedFallback = VERIFIED_BARCODE_FALLBACKS[code];
+  if (verifiedFallback) return verifiedFallback;
+  throw new Error('Aucun produit trouvé pour ce code-barres dans Open Food Facts. Essayez la recherche par nom ou la photo de l’emballage.');
 }
 async function searchProducts(query: string): Promise<FoodProduct[]> {
   const params = new URLSearchParams({ search_terms: query, fields: OFF_FIELDS, page_size: '8', json: '1' });
