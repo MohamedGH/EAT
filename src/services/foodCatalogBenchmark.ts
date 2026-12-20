@@ -1,8 +1,8 @@
 export type BenchmarkSource = 'openfoodfacts' | 'usda';
 export type SourceStatus = 'found' | 'not_found' | 'error' | 'skipped_quota';
-export interface NutrientSnapshot { energy?: number; proteins?: number; carbohydrates?: number; fat?: number; sugars?: number; fiber?: number; salt?: number; }
+export interface NutrientSnapshot { energy?: number; proteins?: number; carbohydrates?: number; fat?: number; sugars?: number; fiber?: number; salt?: number; calcium?: number; magnesium?: number; potassium?: number; sodium?: number; phosphorus?: number; iron?: number; zinc?: number; copper?: number; manganese?: number; iodine?: number; selenium?: number; }
 export interface SourceSnapshot { status: SourceStatus; name?: string; nutrients?: NutrientSnapshot; error?: string; }
-export interface BenchmarkResult { ean: string; expectedName: string; category: string; openfoodfacts: SourceSnapshot; usda: SourceSnapshot; ciqualCandidate?: { name: string; score: number; code: string } | null; }
+export interface BenchmarkResult { ean: string; expectedName: string; category: string; openfoodfacts: SourceSnapshot; usda: SourceSnapshot; ciqualCandidate?: { name: string; score: number; code: string; nutrients?: NutrientSnapshot } | null; }
 export function isValidGtin(value: string): boolean {
   if (!/^\d{8,14}$/.test(value)) return false;
   const digits = [...value].map(Number); const check = digits.pop()!;
