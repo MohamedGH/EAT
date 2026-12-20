@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Download ANSES-Ciqual 2025 XLSX and create a compact public JSON search index."""
-import io, json, re, sys, urllib.request, unicodedata
+import io, json, re, sys, urllib.request, unicodedata, unicodedata
 from pathlib import Path
 from openpyxl import load_workbook
 API="https://entrepot.recherche.data.gouv.fr"
