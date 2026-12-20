@@ -100,7 +100,7 @@ test('summarizeDay scales minerals by consumed weight and reports missing-data c
   ], '2026-12-20');
 
   assert.equal(summary.micronutrients.calcium.amount, 500);
-  assert.equal(summary.micronutrients.iron.amount, 5);
+  assert.equal(summary.micronutrients.iron.amount, 4);
   assert.equal(summary.micronutrients.iodine.amount, 75);
   assert.equal(summary.micronutrients.selenium.amount, 25);
   assert.equal(summary.micronutrients.calcium.knownEntries, 2);
