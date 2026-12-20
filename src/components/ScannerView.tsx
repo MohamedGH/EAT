@@ -29,6 +29,18 @@ const nutrient = (values: Nutriments | undefined, ...keys: string[]) => {
 function mapProduct(product: FoodProduct): CatalogItem {
   const kcal = nutrient(product.nutriments, 'energy-kcal_100g', 'energy-kcal_value')
     ?? ((nutrient(product.nutriments, 'energy_100g') ?? 0) / 4.184);
+  const mineralFields: Array<[keyof NonNullable<CatalogItem['micronutrientsPer100']>, string]> = [
+    ['calcium', 'calcium_100g'], ['magnesium', 'magnesium_100g'],
+    ['potassium', 'potassium_100g'], ['sodium', 'sodium_100g'],
+    ['phosphorus', 'phosphorus_100g'], ['iron', 'iron_100g'],
+    ['zinc', 'zinc_100g'], ['copper', 'copper_100g'],
+    ['manganese', 'manganese_100g'], ['iodine', 'iodine_100g'],
+    ['selenium', 'selenium_100g'],
+  ];
+  const micronutrientsPer100 = Object.fromEntries(mineralFields.flatMap(([key, field]) => {
+    const value = nutrient(product.nutriments, field);
+    return value === undefined ? [] : [[key, value]];
+  })) as CatalogItem['micronutrientsPer100'];
   return {
     id: `${product.nutritionSource}_${(product.code || product.product_name || 'product').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`,
     name: [product.product_name_fr || product.product_name, product.brands].filter(Boolean).join(' — ').slice(0, 120) || 'Produit alimentaire',
@@ -39,18 +51,7 @@ function mapProduct(product: FoodProduct): CatalogItem {
     nutritionSource: product.nutritionSource,
     nutritionSourceReference: product.sourceReference,
     nutritionRetrievedAt: product.retrievedAt,
-    micronutrientsPer100: Object.fromEntries([
-      ['calcium', ['calcium_100g']], ['magnesium', ['magnesium_100g']],
-      ['potassium', ['potassium_100g']], ['sodium', ['sodium_100g']],
-      ['phosphorus', ['phosphorus_100g']], ['iron', ['iron_100g']],
-      ['zinc', ['zinc_100g']], ['copper', ['copper_100g']],
-      ['manganese', ['manganese_100g']], ['iodine', ['iodine_100g']],
-      ['selenium', ['selenium_100g']],
-    ].flatMap(([key, keys]) => {
-      const value = nutrient(product.nutriments, ...(keys as string[]));
-      return value === undefined ? [] : [[key, value]];
-    })),
-
+    ...(Object.keys(micronutrientsPer100 ?? {}).length ? { micronutrientsPer100 } : {}),
   };
 }
 function sourceLabel(source: FoodProduct['nutritionSource']): string {
