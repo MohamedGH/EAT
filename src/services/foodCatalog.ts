@@ -124,7 +124,7 @@ export async function searchFoodProducts(query: string, options: Options = {}): 
   for(const raw of off?.products||[]){const item=fromOff(raw,now);if(item)results.push(item);}
   for(const raw of usda?.foods||[]){const item=fromUsda(raw,now);if(item)results.push(item);}
   const needle=normalize(term);
-  const tokens=needle.split(/\\s+/).filter(token=>token.length>1);
+  const tokens=needle.split(/\s+/).filter(token=>token.length>1);
   const score=(item:FoodCatalogProduct):number=>{
     const name=normalize(item.product_name_fr||item.product_name||'');
     const brand=normalize(item.brands||'');
@@ -158,7 +158,7 @@ export async function searchFoodProducts(query: string, options: Options = {}): 
     .map((item,index)=>({item,index,points:score(item)}))
     .filter(result=>result.points>=35)
     .sort((a,b)=>b.points-a.points||a.index-b.index)
-    .filter(({item})=>{const key=item.code?`ean:${item.code.replace(/^0+(?=\\d)/,'')}`:`${normalize(item.product_name||'')}|${item.nutritionSource}`;if(seen.has(key))return false;seen.add(key);return true;})
+    .filter(({item})=>{const key=item.code?`ean:${item.code.replace(/^0+(?=\d)/,'')}`:`${normalize(item.product_name||'')}|${item.nutritionSource}`;if(seen.has(key))return false;seen.add(key);return true;})
     .slice(0,20)
     .map(({item})=>item);
 }
