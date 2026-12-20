@@ -28,7 +28,7 @@ import {
   signInWithGoogle,
   signOutAccount,
 } from '../lib/firebase';
-import type { CatalogItem, IntakeEntry, PersonalMealRoutine, UserSettings } from '../types/nutrition';
+import type { CatalogItem, IntakeEntry, MealRecord, PersonalMealRoutine, UserSettings } from '../types/nutrition';
 import type { SuggestionFeedback } from '../utils/nutrition';
 import { validatePersonalMealRoutine } from '../utils/personalMealRoutines';
 import {
@@ -45,6 +45,7 @@ const STORAGE_CUSTOM_ITEMS_KEY = 'carnetcal_custom_items_v1';
 const STORAGE_SETTINGS_KEY = 'carnetcal_settings_v1';
 const STORAGE_SUGGESTION_FEEDBACK_KEY = 'carnetcal_suggestion_feedback_v1';
 const STORAGE_MEAL_ROUTINES_KEY = 'carnetcal_personal_meal_routines_v1';
+const STORAGE_MEALS_KEY = 'carnetcal_meals_v1';
 const STORAGE_SEEDED_KEY = 'carnetcal_seeded_v1';
 const PAGE_SIZE = 300;
 const IMPORT_BATCH_SIZE = 100;
@@ -112,6 +113,7 @@ function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEnt
   return {
     id: snapshot.id,
     userId: String(data.userId),
+    ...(typeof data.mealId === 'string' ? { mealId: data.mealId } : {}),
     name: String(data.name),
     category: data.category === 'drink' ? 'drink' : 'food',
     mealMoment: data.mealMoment as IntakeEntry['mealMoment'],
@@ -129,6 +131,7 @@ function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEnt
 
 export interface NewEntryPayload {
   name: string;
+  mealId?: string;
   category: IntakeEntry['category'];
   mealMoment: IntakeEntry['mealMoment'];
   dateKey: string;
@@ -184,6 +187,7 @@ export function useNutritionStore() {
   const [personalMealRoutines, setPersonalMealRoutines] = useState<PersonalMealRoutine[]>(() =>
     readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, [])
   );
+  const [meals, setMeals] = useState<MealRecord[]>(() => readLocalJson<MealRecord[]>(STORAGE_MEALS_KEY, []));
 
   const mealRoutineMigrationUserRef = useRef<string | null>(null);
   const lastVisibleEntryRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -233,6 +237,11 @@ export function useNutritionStore() {
     writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, personalMealRoutines);
   }, [authReady, user, personalMealRoutines]);
 
+  useEffect(() => {
+    if (!authReady || user) return;
+    writeLocalJson(STORAGE_MEALS_KEY, meals);
+  }, [authReady, user, meals]);
+
   // Subscribe to the newest page; older pages are loaded explicitly on demand.
   useEffect(() => {
     if (!authReady || !user) return;
@@ -277,6 +286,25 @@ export function useNutritionStore() {
       orderBy('dateKey', 'desc'),
       orderBy('timeStr', 'desc'),
       limit(PAGE_SIZE)
+    );
+
+    const mealsPath = `users/${uid}/meals`;
+    const unsubMeals = onSnapshot(
+      query(collection(db, mealsPath), where('userId', '==', uid)),
+      (snapshot) => {
+        const loaded: MealRecord[] = snapshot.docs.map((item) => {
+          const data = item.data();
+          return {
+            id: item.id,
+            name: String(data.name ?? ''),
+            mealMoment: data.mealMoment as MealRecord['mealMoment'],
+            dateKey: String(data.dateKey ?? ''),
+            timeStr: String(data.timeStr ?? ''),
+          };
+        });
+        setMeals(loaded.sort((a, b) => b.dateKey.localeCompare(a.dateKey) || b.timeStr.localeCompare(a.timeStr)));
+      },
+      (error) => reportFirestoreError(error, OperationType.LIST, mealsPath)
     );
 
     const unsubEntries = onSnapshot(
@@ -402,6 +430,7 @@ export function useNutritionStore() {
 
     return () => {
       unsubEntries();
+      unsubMeals();
       unsubItems();
       unsubFeedback();
       unsubMealRoutines();
@@ -441,6 +470,36 @@ export function useNutritionStore() {
       setLoadingMoreEntries(false);
     }
   }, [user, hasMoreEntries, loadingMoreEntries, reportFirestoreError]);
+
+  const createMeal = useCallback(
+    async (draft: Omit<MealRecord, 'id'>): Promise<string | null> => {
+      setActionError(null);
+      const name = draft.name.trim().slice(0, 80);
+      if (!name) return 'Donnez un nom à ce repas.';
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(draft.dateKey)) return 'La date du repas est invalide.';
+      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(draft.timeStr)) return 'L’heure du repas est invalide.';
+      if (!['breakfast', 'lunch', 'snack', 'dinner'].includes(draft.mealMoment)) return 'Choisissez un moment de repas valide.';
+      const id = generateSafeId('meal');
+      const meal: MealRecord = { ...draft, id, name };
+      if (!user) {
+        setMeals((previous) => [meal, ...previous]);
+        return null;
+      }
+      const path = `users/${user.uid}/meals/${id}`;
+      try {
+        await setDoc(doc(db, path), {
+          ...meal,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return null;
+      } catch (error) {
+        return reportFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [user, reportFirestoreError]
+  );
 
   const addEntry = useCallback(
     async (payload: NewEntryPayload): Promise<string | null> => {
@@ -973,6 +1032,7 @@ export function useNutritionStore() {
       setOlderEntries([]);
       setCustomItems(readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, []));
       setPersonalMealRoutines(readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, []));
+      setMeals(readLocalJson<MealRecord[]>(STORAGE_MEALS_KEY, []));
       setSettings(readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS));
     } catch (error) {
       setActionError(getFriendlyError(error));
@@ -1004,6 +1064,8 @@ export function useNutritionStore() {
     loadMoreEntries,
     addEntry,
     addEntries,
+    meals,
+    createMeal,
     personalMealRoutines,
     savePersonalMealRoutine,
     deletePersonalMealRoutine,
