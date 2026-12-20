@@ -78,6 +78,36 @@ test('summarizeDay aggregates food, drinks, weights, and remaining calories', ()
   assert.equal(summary.remainingCalories, 2000 - 808);
 });
 
+test('summarizeDay scales minerals by consumed weight and reports missing-data coverage', () => {
+  const summary = summarizeDay([
+    {
+      id: 'mineral-food', name: 'Aliment avec minéraux', category: 'food', mealMoment: 'lunch',
+      dateKey: '2026-12-20', timeStr: '12:00', quantity: 1, unitLabel: 'portion',
+      unitWeight: 150, weightMode: 'auto', totalWeight: 150, kcalPer100: 100, totalCalories: 150,
+      micronutrientsPer100: { calcium: 200, iron: 2, iodine: 30, selenium: 10 },
+    },
+    {
+      id: 'mineral-drink', name: 'Boisson enrichie', category: 'drink', mealMoment: 'lunch',
+      dateKey: '2026-12-20', timeStr: '12:05', quantity: 1, unitLabel: 'verre',
+      unitWeight: 250, weightMode: 'auto', totalWeight: 250, kcalPer100: 40, totalCalories: 100,
+      micronutrientsPer100: { calcium: 80, iron: 0.4, iodine: 12, selenium: 4 },
+    },
+    {
+      id: 'unknown', name: 'Donnée minérale absente', category: 'food', mealMoment: 'snack',
+      dateKey: '2026-12-20', timeStr: '16:00', quantity: 1, unitLabel: 'portion',
+      unitWeight: 100, weightMode: 'auto', totalWeight: 100, kcalPer100: 50, totalCalories: 50,
+    },
+  ], '2026-12-20');
+
+  assert.equal(summary.micronutrients.calcium.amount, 500);
+  assert.equal(summary.micronutrients.iron.amount, 5);
+  assert.equal(summary.micronutrients.iodine.amount, 75);
+  assert.equal(summary.micronutrients.selenium.amount, 25);
+  assert.equal(summary.micronutrients.calcium.knownEntries, 2);
+  assert.equal(summary.micronutrients.calcium.totalEntries, 3);
+  assert.equal(summary.micronutrients.potassium.knownEntries, 0);
+});
+
 test('buildPeriodStats returns requested number of chronological days', () => {
   const entries = createDeterministicSeedEntries('2026-12-10');
   const stats = buildPeriodStats(entries, '2026-12-10', 7);
