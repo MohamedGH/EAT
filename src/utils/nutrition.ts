@@ -524,6 +524,7 @@ export function summarizeDay(
     hydrationProgressPct: Math.min(100, Math.round((totalDrinkVolumeMl / hydrationGoal) * 100)),
     remainingCalories: calorieGoal - totalCalories,
     byMoment,
+    micronutrients,
   };
 }
 
