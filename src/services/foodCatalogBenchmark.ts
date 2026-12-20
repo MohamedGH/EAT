@@ -41,3 +41,25 @@ export function summarizeBenchmark(results: BenchmarkResult[]) {
     ciqualGenericCandidates: results.filter(row => (row.ciqualCandidate?.score ?? 0) >= 0.35).length,
   };
 }
+
+export const MINERAL_KEYS = [
+  'calcium','magnesium','potassium','sodium','phosphorus','iron','zinc',
+  'copper','manganese','iodine','selenium',
+] as const;
+export type MineralKey = typeof MINERAL_KEYS[number];
+const MAX_REASONABLE_PER_100G: Record<MineralKey, number> = {
+  calcium: 20000, magnesium: 5000, potassium: 20000, sodium: 40000,
+  phosphorus: 10000, iron: 1000, zinc: 1000, copper: 100,
+  manganese: 100, iodine: 100000, selenium: 10000,
+};
+export function mineralCompleteness(nutrients?: NutrientSnapshot): number {
+  if (!nutrients) return 0;
+  return MINERAL_KEYS.filter(key => typeof nutrients[key] === 'number' && Number.isFinite(nutrients[key])).length;
+}
+export function invalidMineralValues(nutrients?: NutrientSnapshot): MineralKey[] {
+  if (!nutrients) return [];
+  return MINERAL_KEYS.filter(key => {
+    const value = nutrients[key];
+    return typeof value === 'number' && (!Number.isFinite(value) || value < 0 || value > MAX_REASONABLE_PER_100G[key]);
+  });
+}
