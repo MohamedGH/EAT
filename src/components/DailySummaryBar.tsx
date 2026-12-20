@@ -1,6 +1,7 @@
 import { Droplets, Flame, Scale, Utensils } from 'lucide-react';
 import type { DaySummary, UserSettings } from '../types/nutrition';
 import { formatFullFrenchDate } from '../utils/nutrition';
+import { MicronutrientTable } from './MicronutrientTable';
 
 interface DailySummaryBarProps {
   summary: DaySummary;
@@ -126,6 +127,7 @@ export function DailySummaryBar({ summary, settings, todayKey }: DailySummaryBar
           <p className="mt-3 text-[10px] text-[#9aa49a]">Les quantités enregistrées sur la journée.</p>
         </article>
       </div>
+      <MicronutrientTable values={summary.micronutrients} />
     </section>
   );
 }
