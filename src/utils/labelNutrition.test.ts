@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLabelNutrition } from '../components/ScannerView';
+import { parseLabelNutrition, updateLabelNutrient } from '../components/ScannerView';
 
 test('OCR label parser reads French nutrition values and minerals per 100 g', () => {
   const parsed = parseLabelNutrition([
@@ -41,4 +41,21 @@ test('OCR parser does not mistake selenium for salt and preserves unknown minera
   assert.equal(parsed['selenium_100g'], 18);
   assert.equal(parsed['salt_100g'], undefined);
   assert.equal(parsed['calcium_100g'], undefined);
+});
+
+
+test('OCR nutrition corrections accept decimal commas and remove cleared fields', () => {
+  const initial = { 'energy-kcal_100g': 201, proteins_100g: 9.2 };
+  const corrected = updateLabelNutrient(initial, 'energy-kcal_100g', '198,5');
+  assert.equal(corrected['energy-kcal_100g'], 198.5);
+  assert.equal(initial['energy-kcal_100g'], 201);
+  const cleared = updateLabelNutrient(corrected, 'proteins_100g', '');
+  assert.equal(cleared.proteins_100g, undefined);
+});
+
+test('OCR nutrition corrections reject negative, non-numeric and implausibly large values', () => {
+  const initial = { 'energy-kcal_100g': 201 };
+  assert.equal(updateLabelNutrient(initial, 'energy-kcal_100g', '-1')['energy-kcal_100g'], 201);
+  assert.equal(updateLabelNutrient(initial, 'energy-kcal_100g', 'abc')['energy-kcal_100g'], 201);
+  assert.equal(updateLabelNutrient(initial, 'energy-kcal_100g', '100001')['energy-kcal_100g'], 201);
 });
