@@ -4,6 +4,19 @@ export type MealMoment = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 
 export type WeightMode = 'auto' | 'manual';
 
+export const MICRONUTRIENT_KEYS = [
+  'calcium', 'magnesium', 'potassium', 'sodium', 'phosphorus',
+  'iron', 'zinc', 'copper', 'manganese', 'iodine', 'selenium',
+] as const;
+export type MicronutrientKey = typeof MICRONUTRIENT_KEYS[number];
+/** Quantities per 100 g / 100 ml. Iodine and selenium are stored in µg; others in mg. */
+export type MicronutrientsPer100 = Partial<Record<MicronutrientKey, number>>;
+export interface MicronutrientDailyValue {
+  amount: number;
+  knownEntries: number;
+  totalEntries: number;
+}
+
 export type UXProfile = 'essential' | 'guided' | 'detailed' | 'custom';
 
 export type UXJournalSidebarCard = 'guidance' | 'quickAdd' | 'dayOverview';
@@ -123,7 +136,7 @@ export interface DaySummary {
   calorieProgressPct: number;
   hydrationProgressPct: number;
   remainingCalories: number;
-  byMoment: Record<MealMoment, { calories: number; count: number }>;
+  byMoment: Record<MealMoment, { calories: number; count: number }>;\n  micronutrients: Record<MicronutrientKey, MicronutrientDailyValue>;
 }
 
 export interface PeriodDayStat {
