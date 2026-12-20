@@ -61,6 +61,7 @@ export interface CatalogItem {
   nutritionSource?: 'openfoodfacts' | 'ciqual' | 'usda' | 'manual_label';
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
+  micronutrientsPer100?: MicronutrientsPer100;
   isCustom?: boolean;
 }
 
@@ -83,6 +84,7 @@ export interface IntakeEntry {
   nutritionSource?: 'openfoodfacts' | 'ciqual' | 'usda' | 'manual_label';
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
+  micronutrientsPer100?: MicronutrientsPer100;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -108,6 +110,7 @@ export interface PersonalMealRoutineItem {
   weightMode: WeightMode;
   manualWeight: number | null;
   kcalPer100: number;
+  micronutrientsPer100?: MicronutrientsPer100;
 }
 
 export interface PersonalMealRoutine {
@@ -136,7 +139,8 @@ export interface DaySummary {
   calorieProgressPct: number;
   hydrationProgressPct: number;
   remainingCalories: number;
-  byMoment: Record<MealMoment, { calories: number; count: number }>;\n  micronutrients: Record<MicronutrientKey, MicronutrientDailyValue>;
+  byMoment: Record<MealMoment, { calories: number; count: number }>;
+  micronutrients: Record<MicronutrientKey, MicronutrientDailyValue>;
 }
 
 export interface PeriodDayStat {
