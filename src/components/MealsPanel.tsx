@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CalendarDays, Coffee, Plus, Utensils } from 'lucide-react';
+import { CalendarDays, Coffee, Pencil, Plus, Trash2, Utensils } from 'lucide-react';
 import type { IntakeEntry, MealMoment, MealRecord } from '../types/nutrition';
 import { MEAL_MOMENT_LABELS } from '../utils/nutrition';
 
@@ -8,6 +8,8 @@ interface MealsPanelProps {
   entries: IntakeEntry[];
   selectedDate: string;
   onCreateMeal: (meal: Omit<MealRecord, 'id'>) => Promise<string | null>;
+  onUpdateMeal: (id: string, meal: Omit<MealRecord, 'id'>) => Promise<string | null>;
+  onDeleteMeal: (id: string) => Promise<string | null>;
   onAddFood: (meal: MealRecord, category: 'food' | 'drink') => void;
   onSaveTemplate: (meal: MealRecord, entries: IntakeEntry[]) => Promise<string | null>;
 }
@@ -24,14 +26,17 @@ function currentTime(): string {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
-export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onAddFood, onSaveTemplate }: MealsPanelProps) {
+export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onUpdateMeal, onDeleteMeal, onAddFood, onSaveTemplate }: MealsPanelProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState('');
   const [moment, setMoment] = useState<MealMoment>('lunch');
   const [time, setTime] = useState(currentTime);
+  const [dateKey, setDateKey] = useState(selectedDate);
+  const [editingMeal, setEditingMeal] = useState<MealRecord | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [templateBusy, setTemplateBusy] = useState<string | null>(null);
+  const [deletingMeal, setDeletingMeal] = useState<string | null>(null);
   const dayMeals = meals.filter((meal) => meal.dateKey === selectedDate)
     .sort((a, b) => a.timeStr.localeCompare(b.timeStr));
 
@@ -40,12 +45,11 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onAddFo
     setError(null);
     setSaving(true);
     try {
-      const result = await onCreateMeal({ name, mealMoment: moment, dateKey: selectedDate, timeStr: time });
-      if (result) {
-        setError(result);
-        return;
-      }
+      const payload = { name, mealMoment: moment, dateKey, timeStr: time };
+      const result = editingMeal ? await onUpdateMeal(editingMeal.id, payload) : await onCreateMeal(payload);
+      if (result) { setError(result); return; }
       setName('');
+      setEditingMeal(null);
       setFormOpen(false);
     } finally {
       setSaving(false);
@@ -59,10 +63,10 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onAddFo
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.13em] text-[#3d714b]">
             <Utensils className="h-3.5 w-3.5" /> Repas
           </div>
-          <h2 className="mt-1 font-display text-base font-bold text-slate-900">Composer un repas</h2>
+          <h2 className="mt-1 font-display text-base font-bold text-slate-900">{editingMeal ? 'Modifier le repas' : 'Composer un repas'}</h2>
           <p className="mt-1 text-xs text-slate-500">Créez le repas, puis ajoutez-y aliments et boissons.</p>
         </div>
-        <button type="button" onClick={() => setFormOpen((open) => !open)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#245d3d] px-3 py-2 text-xs font-semibold text-white hover:bg-[#194a30]">
+        <button type="button" onClick={() => formOpen ? (setFormOpen(false), setEditingMeal(null), setError(null)) : startCreate()} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#245d3d] px-3 py-2 text-xs font-semibold text-white hover:bg-[#194a30]">
           <Plus className="h-4 w-4" /> Créer un repas
         </button>
       </div>
@@ -83,13 +87,17 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onAddFo
             Heure
             <input type="time" value={time} onChange={(event) => setTime(event.target.value)} required className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal" />
           </label>
-          <div className="flex items-center gap-2 text-xs text-slate-500 sm:col-span-2">
-            <CalendarDays className="h-4 w-4" /> Date du repas : <strong>{selectedDate}</strong> (enregistrée dans les données du repas)
-          </div>
+          <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+            Date du repas
+            <span className="mt-1 flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3">
+              <CalendarDays className="h-4 w-4 text-slate-400" />
+              <input type="date" value={dateKey} onChange={(event) => setDateKey(event.target.value)} required className="min-h-10 flex-1 bg-transparent text-sm font-normal outline-none" />
+            </span>
+          </label>
           {error && <p role="alert" className="text-xs text-rose-700 sm:col-span-2">{error}</p>}
           <div className="flex justify-end gap-2 sm:col-span-2">
-            <button type="button" onClick={() => { setFormOpen(false); setError(null); }} className="min-h-10 rounded-xl px-3 text-xs font-semibold text-slate-600">Annuler</button>
-            <button disabled={saving || !name.trim()} className="min-h-10 rounded-xl bg-[#245d3d] px-4 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Création…' : 'Créer le repas'}</button>
+            <button type="button" onClick={() => { setFormOpen(false); setEditingMeal(null); setError(null); }} className="min-h-10 rounded-xl px-3 text-xs font-semibold text-slate-600">Annuler</button>
+            <button disabled={saving || !name.trim()} className="min-h-10 rounded-xl bg-[#245d3d] px-4 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Enregistrement…' : editingMeal ? 'Enregistrer les modifications' : 'Créer le repas'}</button>
           </div>
         </form>
       )}
@@ -118,6 +126,8 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onAddFo
                   </ul>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => startEdit(meal)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Pencil className="h-3.5 w-3.5" /> Modifier</button>
+                  <button type="button" disabled={deletingMeal === meal.id} onClick={() => void removeMeal(meal, mealEntries.length)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> {deletingMeal === meal.id ? 'Suppression…' : 'Supprimer'}</button>
                   <button type="button" onClick={() => onAddFood(meal, 'food')} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Plus className="h-3.5 w-3.5" /> Aliment</button>
                   <button type="button" onClick={() => onAddFood(meal, 'drink')} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-sky-50 px-3 text-xs font-semibold text-sky-800 hover:bg-sky-100"><Coffee className="h-3.5 w-3.5" /> Boisson</button>
                   {mealEntries.length > 0 && (
