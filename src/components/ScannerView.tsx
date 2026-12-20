@@ -114,6 +114,14 @@ export function parseLabelNutrition(text: string): Nutriments {
   for (const [key, pattern] of fields) { const value = find(pattern); if (value !== undefined) result[key] = value; }
   return result;
 }
+export function updateLabelNutrient(values: Nutriments, key: string, rawValue: string): Nutriments {
+  const next = { ...values };
+  if (rawValue.trim() === '') { delete next[key]; return next; }
+  const value = Number(rawValue.replace(',', '.'));
+  if (!Number.isFinite(value) || value < 0 || value > 100000) return next;
+  next[key] = value;
+  return next;
+}
 export function ScannerView({ onAddToJournal }: ScannerViewProps) {
   const [mode, setMode] = useState<'barcode' | 'package' | 'label'>('barcode');
   const [query, setQuery] = useState('');
@@ -262,17 +270,7 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
 
   const chooseProduct = (product: FoodProduct) => setSelected(product);
   const updateSelectedNutrient = (key: string, rawValue: string) => {
-    setSelected(current => {
-      if (!current) return current;
-      const next = { ...(current.nutriments ?? {}) };
-      if (rawValue.trim() === '') delete next[key];
-      else {
-        const value = Number(rawValue.replace(',', '.'));
-        if (!Number.isFinite(value) || value < 0 || value > 100000) return current;
-        next[key] = value;
-      }
-      return { ...current, nutriments: next };
-    });
+    setSelected(current => current ? { ...current, nutriments: updateLabelNutrient(current.nutriments ?? {}, key, rawValue) } : current);
   };
   const addSelected = () => {
     if (!selected) return;
