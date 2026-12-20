@@ -627,3 +627,29 @@ test('personal meal routine conversion preserves planned moment, date, time and 
   assert.equal(payloads[1].totalWeight, 250);
   assert.equal(payloads[1].totalCalories, 3);
 });
+
+
+test('daily journal aggregates macro nutrients by consumed weight and keeps unknown values unknown', () => {
+  const summary = summarizeDay([
+    {
+      id: 'macro-known', name: 'Produit OCR', category: 'food', mealMoment: 'lunch',
+      dateKey: '2026-12-20', timeStr: '12:00', quantity: 1, unitLabel: 'portion',
+      unitWeight: 150, weightMode: 'manual', totalWeight: 150, kcalPer100: 200,
+      totalCalories: 300, macronutrientsPer100: {
+        proteins: 10, carbohydrates: 20, fat: 5, saturatedFat: 2, sugars: 4, fiber: 3, salt: 0.5,
+      },
+    },
+    {
+      id: 'macro-unknown', name: 'Produit sans données', category: 'food', mealMoment: 'lunch',
+      dateKey: '2026-12-20', timeStr: '12:05', quantity: 1, unitLabel: 'portion',
+      unitWeight: 100, weightMode: 'manual', totalWeight: 100, kcalPer100: 100,
+      totalCalories: 100,
+    },
+  ], '2026-12-20');
+  assert.equal(summary.macronutrients.proteins.amount, 15);
+  assert.equal(summary.macronutrients.carbohydrates.amount, 30);
+  assert.equal(summary.macronutrients.fat.amount, 7.5);
+  assert.equal(summary.macronutrients.salt.amount, 0.75);
+  assert.equal(summary.macronutrients.proteins.knownEntries, 1);
+  assert.equal(summary.macronutrients.proteins.totalEntries, 2);
+});
