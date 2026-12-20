@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock3, Droplets, Flame, Plus, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { DEFAULT_CATALOG } from './data/catalog';
 import { useNutritionStore, type NewEntryPayload } from './hooks/useNutritionStore';
-import type { CatalogItem, IntakeEntry, MealMoment, PersonalMealRoutine, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
+import type { CatalogItem, IntakeEntry, MealMoment, PersonalMealRoutine, MealRecord, IntakeCategory, WeightMode, UXDisplaySettings, UXProfile, UXJournalSidebarCard, UXTrendCard, UXTrendChart, UXTrendIndicator } from './types/nutrition';
 import { applySuggestionFeedbackCalibration, formatLocalDateKey, getDefaultMealMomentForHour, getQuickAddSuggestions, getSuggestionFeedbackId, getSuggestionFeedbackItemKey, MEAL_MOMENT_LABELS, summarizeDay } from './utils/nutrition';
 import { TopBar, type AppTab } from './components/TopBar';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -12,6 +12,7 @@ import { DailySummaryBar } from './components/DailySummaryBar';
 import { JournalTimeline } from './components/JournalTimeline';
 import { MealRoutinePanel } from './components/MealRoutinePanel';
 import { PersonalMealRoutineManager } from './components/PersonalMealRoutineManager';
+import { MealsPanel } from './components/MealsPanel';
 import { buildPersonalRoutineEntryPayloads } from './utils/personalMealRoutines';
 import { buildMealRoutines } from './utils/mealRoutines';
 const EntryComposer = lazy(() => import('./components/EntryComposer').then((module) => ({ default: module.EntryComposer })));
@@ -158,6 +159,9 @@ export default function App() {
   const [prefillWeightMode, setPrefillWeightMode] = useState<WeightMode>('auto');
   const [prefillManualWeight, setPrefillManualWeight] = useState(100);
   const [prefillMealMoment, setPrefillMealMoment] = useState<MealMoment>(() => getDefaultMealMomentForHour(new Date().getHours()));
+  const [prefillMealId, setPrefillMealId] = useState<string | null>(null);
+  const [prefillMealDateKey, setPrefillMealDateKey] = useState<string | null>(null);
+  const [prefillCategory, setPrefillCategory] = useState<IntakeCategory>('food');
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const {
@@ -173,6 +177,8 @@ export default function App() {
     settings,
     addEntry,
     addEntries,
+    meals,
+    createMeal,
     personalMealRoutines,
     savePersonalMealRoutine,
     deletePersonalMealRoutine,
@@ -264,6 +270,9 @@ export default function App() {
     );
     setEditingEntry(null);
     setPrefillItem(null);
+    setPrefillMealId(null);
+    setPrefillMealDateKey(selectedDate);
+    setPrefillCategory('food');
     setPrefillQuantity(1);
     setPrefillWeightMode('auto');
     setPrefillManualWeight(100);
@@ -276,6 +285,9 @@ export default function App() {
       ? document.activeElement
       : null;
     setPrefillItem(null);
+    setPrefillMealId(entry.mealId ?? null);
+    setPrefillMealDateKey(entry.dateKey);
+    setPrefillCategory(entry.category);
     setEditingEntry(entry);
     setModalOpen(true);
   };
@@ -286,12 +298,54 @@ export default function App() {
     );
     setEditingEntry(null);
     setPrefillItem(item);
+    setPrefillMealId(null);
+    setPrefillMealDateKey(selectedDate);
+    setPrefillCategory(item.category);
     setPrefillQuantity(initialQuantity);
     setPrefillWeightMode(initialWeightMode);
     setPrefillManualWeight(initialManualWeight);
     setPrefillMealMoment(initialMealMoment);
     setActiveTab('journal');
     setModalOpen(true);
+  };
+
+  const handleAddFoodToMeal = (meal: MealRecord, category: IntakeCategory) => {
+    modalReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSelectedDate(meal.dateKey);
+    setEditingEntry(null);
+    setPrefillItem(null);
+    setPrefillMealId(meal.id);
+    setPrefillMealDateKey(meal.dateKey);
+    setPrefillCategory(category);
+    setPrefillQuantity(1);
+    setPrefillWeightMode('auto');
+    setPrefillManualWeight(100);
+    setPrefillMealMoment(meal.mealMoment);
+    setModalOpen(true);
+  };
+
+  const handleSaveMealTemplate = async (meal: MealRecord, mealEntries: IntakeEntry[]): Promise<string | null> => {
+    const [year, month, day] = meal.dateKey.split('-').map(Number);
+    const weekday = new Date(year, month - 1, day).getDay();
+    return savePersonalMealRoutine({
+      name: meal.name,
+      mealMoment: meal.mealMoment,
+      daysOfWeek: [weekday],
+      timeStr: meal.timeStr,
+      enabled: false,
+      items: mealEntries.map((entry) => ({
+        id: `meal_item_${entry.id}`.slice(0, 128),
+        catalogItemId: entry.id,
+        name: entry.name,
+        category: entry.category,
+        quantity: entry.quantity,
+        unitLabel: entry.unitLabel,
+        unitWeight: entry.unitWeight,
+        weightMode: entry.weightMode,
+        manualWeight: entry.weightMode === 'manual' ? entry.totalWeight : null,
+        kcalPer100: entry.kcalPer100,
+      })),
+    });
   };
 
   const handleDuplicateEntry = async (entry: IntakeEntry) => {
@@ -386,6 +440,8 @@ export default function App() {
 
             <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
               <div className="min-w-0 space-y-4 lg:col-span-8">
+                <MealsPanel meals={meals} entries={entries} selectedDate={selectedDate} onCreateMeal={createMeal} onAddFood={handleAddFoodToMeal} onSaveTemplate={handleSaveMealTemplate} />
+
                 <JournalTimeline
                   entries={entries}
                   dateKey={selectedDate}
@@ -692,19 +748,24 @@ export default function App() {
               setModalOpen(false);
               setEditingEntry(null);
               setPrefillItem(null);
+              setPrefillMealId(null);
+              setPrefillMealDateKey(null);
+              setPrefillCategory('food');
               setPrefillQuantity(1);
               setPrefillWeightMode('auto');
               setPrefillManualWeight(100);
               setPrefillMealMoment(getDefaultMealMomentForHour(new Date().getHours()));
             }}
             catalog={fullCatalog}
-            defaultDateKey={selectedDate}
+            defaultDateKey={prefillMealDateKey ?? selectedDate}
             editingEntry={editingEntry}
             prefillItem={prefillItem}
             prefillQuantity={prefillQuantity}
             prefillWeightMode={prefillWeightMode}
             prefillManualWeight={prefillManualWeight}
             prefillMealMoment={prefillMealMoment}
+            prefillMealId={prefillMealId}
+            prefillCategory={prefillCategory}
             returnFocusTarget={modalReturnFocusRef.current}
             onSubmit={handleSubmitEntry}
           />
