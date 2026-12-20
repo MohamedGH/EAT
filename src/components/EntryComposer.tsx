@@ -72,7 +72,8 @@ export function EntryComposer({
   const [kcalPer100, setKcalPer100] = useState('150');
   const [nutritionSource, setNutritionSource] = useState<CatalogItem['nutritionSource']>();
   const [nutritionSourceReference, setNutritionSourceReference] = useState<string>();
-  const [nutritionRetrievedAt, setNutritionRetrievedAt] = useState<string>();\n  const [micronutrientsPer100, setMicronutrientsPer100] = useState<CatalogItem['micronutrientsPer100']>();
+  const [nutritionRetrievedAt, setNutritionRetrievedAt] = useState<string>();
+  const [micronutrientsPer100, setMicronutrientsPer100] = useState<CatalogItem['micronutrientsPer100']>();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -100,7 +101,8 @@ export function EntryComposer({
       setKcalPer100(String(editingEntry.kcalPer100));
       setNutritionSource(editingEntry.nutritionSource);
       setNutritionSourceReference(editingEntry.nutritionSourceReference);
-      setNutritionRetrievedAt(editingEntry.nutritionRetrievedAt);\n      setMicronutrientsPer100(editingEntry.micronutrientsPer100);
+      setNutritionRetrievedAt(editingEntry.nutritionRetrievedAt);
+      setMicronutrientsPer100(editingEntry.micronutrientsPer100);
       setErrorMsg(null);
       setShowSuggestions(false);
       return;
@@ -124,6 +126,7 @@ export function EntryComposer({
     setNutritionSource(undefined);
     setNutritionSourceReference(undefined);
     setNutritionRetrievedAt(undefined);
+    setMicronutrientsPer100(undefined);
     setMealId(prefillMealId ?? undefined);
     setCategory(prefillCategory);
     setDateKey(defaultDateKey);
@@ -243,7 +246,8 @@ export function EntryComposer({
     setKcalPer100(String(item.kcalPer100));
     setNutritionSource(item.nutritionSource);
     setNutritionSourceReference(item.nutritionSourceReference);
-    setNutritionRetrievedAt(item.nutritionRetrievedAt);\n    setMicronutrientsPer100(item.micronutrientsPer100);
+    setNutritionRetrievedAt(item.nutritionRetrievedAt);
+    setMicronutrientsPer100(item.micronutrientsPer100);
     setWeightMode('auto');
     setManualWeight(String(computeAutoWeight(qty, item.defaultWeightPerUnit)));
     setShowSuggestions(false);
@@ -284,6 +288,7 @@ export function EntryComposer({
       totalWeight,
       kcalPer100: safeKcalPer100,
       totalCalories,
+      ...(micronutrientsPer100 ? { micronutrientsPer100 } : {}),
       ...(nutritionSource ? { nutritionSource } : {}),
       ...(nutritionSourceReference ? { nutritionSourceReference } : {}),
       ...(nutritionRetrievedAt ? { nutritionRetrievedAt } : {}),
