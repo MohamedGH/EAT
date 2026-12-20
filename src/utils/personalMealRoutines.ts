@@ -85,6 +85,7 @@ export function buildPersonalRoutineEntryPayloads(
       totalWeight: metrics.totalWeight,
       kcalPer100: item.kcalPer100,
       totalCalories: metrics.totalCalories,
+      ...(item.micronutrientsPer100 ? { micronutrientsPer100: item.micronutrientsPer100 } : {}),
     };
   });
 }
@@ -97,6 +98,7 @@ export function createPersonalRoutineItem(
     unitLabel: string;
     defaultWeightPerUnit: number;
     kcalPer100: number;
+    micronutrientsPer100?: PersonalMealRoutineItem['micronutrientsPer100'];
   }
 ): PersonalMealRoutineItem {
   return {
@@ -110,5 +112,6 @@ export function createPersonalRoutineItem(
     weightMode: 'auto',
     manualWeight: null,
     kcalPer100: catalogItem.kcalPer100,
+    ...(catalogItem.micronutrientsPer100 ? { micronutrientsPer100: catalogItem.micronutrientsPer100 } : {}),
   };
 }
