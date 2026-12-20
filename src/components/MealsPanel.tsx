@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { CalendarDays, Coffee, Plus, Utensils } from 'lucide-react';
 import type { IntakeEntry, MealMoment, MealRecord } from '../types/nutrition';
 import { MEAL_MOMENT_LABELS } from '../utils/nutrition';
@@ -35,7 +35,7 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onAddFo
   const dayMeals = meals.filter((meal) => meal.dateKey === selectedDate)
     .sort((a, b) => a.timeStr.localeCompare(b.timeStr));
 
-  const create = async (event: React.FormEvent) => {
+  const create = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setSaving(true);
@@ -93,6 +93,8 @@ export function MealsPanel({ meals, entries, selectedDate, onCreateMeal, onAddFo
           </div>
         </form>
       )}
+
+      {error && !formOpen && <p role="alert" className="text-xs text-rose-700">{error}</p>}
 
       {dayMeals.length === 0 ? (
         <p className="rounded-xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">Aucun repas créé pour cette date.</p>
