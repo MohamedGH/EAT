@@ -1,4 +1,4 @@
-export type FoodSource = 'openfoodfacts' | 'ciqual' | 'usda';
+export type FoodSource = 'openfoodfacts' | 'ciqual' | 'usda' | 'manual_label';
 export type FoodNutriments = Record<string, number | string | undefined>;
 export interface FoodCatalogProduct {
   code?: string; product_name?: string; product_name_fr?: string; brands?: string; quantity?: string;
