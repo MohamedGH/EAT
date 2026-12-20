@@ -487,6 +487,9 @@ export function summarizeDay(
     amount: 0, knownEntries: 0, totalEntries: dayEntries.length,
   }])) as DaySummary['micronutrients'];
 
+  const macroKeys = ['proteins', 'carbohydrates', 'fat', 'saturatedFat', 'sugars', 'fiber', 'salt'] as const;
+  const macronutrients = Object.fromEntries(macroKeys.map((key) => [key, { amount: 0, knownEntries: 0, totalEntries: dayEntries.length }])) as DaySummary['macronutrients'];
+
   const byMoment: Record<MealMoment, { calories: number; count: number }> = {
     breakfast: { calories: 0, count: 0 },
     lunch: { calories: 0, count: 0 },
@@ -504,6 +507,12 @@ export function summarizeDay(
     }
     byMoment[entry.mealMoment].calories += entry.totalCalories;
     byMoment[entry.mealMoment].count += 1;
+    for (const key of macroKeys) {
+      const value = entry.macronutrientsPer100?.[key];
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) continue;
+      macronutrients[key].amount += value * entry.totalWeight / 100;
+      macronutrients[key].knownEntries += 1;
+    }
     for (const key of MICRONUTRIENT_KEYS) {
       const value = entry.micronutrientsPer100?.[key];
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) continue;
@@ -529,6 +538,7 @@ export function summarizeDay(
     remainingCalories: calorieGoal - totalCalories,
     byMoment,
     micronutrients,
+    macronutrients,
   };
 }
 
