@@ -351,6 +351,7 @@ export default function App() {
         weightMode: entry.weightMode,
         manualWeight: entry.weightMode === 'manual' ? entry.totalWeight : null,
         kcalPer100: entry.kcalPer100,
+        ...(entry.micronutrientsPer100 ? { micronutrientsPer100: entry.micronutrientsPer100 } : {}),
       })),
     });
   };
@@ -371,6 +372,7 @@ export default function App() {
       totalWeight: entry.totalWeight,
       kcalPer100: entry.kcalPer100,
       totalCalories: entry.totalCalories,
+      ...(entry.micronutrientsPer100 ? { micronutrientsPer100: entry.micronutrientsPer100 } : {}),
     });
   };
 
@@ -389,6 +391,7 @@ export default function App() {
       totalWeight: entry.totalWeight,
       kcalPer100: entry.kcalPer100,
       totalCalories: entry.totalCalories,
+      ...(entry.micronutrientsPer100 ? { micronutrientsPer100: entry.micronutrientsPer100 } : {}),
     }));
     return (await addEntries(payloads)) === null;
   };
