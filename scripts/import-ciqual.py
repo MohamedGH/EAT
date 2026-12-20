@@ -196,6 +196,18 @@ def import_zenodo_xml():
                 target = "fibres_g_100g"
             elif label.startswith("sel") or label.startswith("sel nacl"):
                 target = "sel_g_100g"
+            # Mineral names in the official XML are expressed per 100 g.
+            # CIQUAL uses mg for minerals except iodine and selenium (µg).
+            if not target:
+                mineral_targets = [
+                    ("calcium", "calcium_mg_100g"), ("magnesium", "magnesium_mg_100g"),
+                    ("potassium", "potassium_mg_100g"), ("sodium", "sodium_mg_100g"),
+                    ("phosphore", "phosphorus_mg_100g"), ("fer", "fer_mg_100g"),
+                    ("zinc", "zinc_mg_100g"), ("cuivre", "cuivre_mg_100g"),
+                    ("manganese", "manganese_mg_100g"), ("iode", "iode_µg_100g"),
+                    ("selenium", "selenium_µg_100g"),
+                ]
+                target = next((field for prefix, field in mineral_targets if label.startswith(prefix)), None)
             if target:
                 component_targets[code] = target
 
