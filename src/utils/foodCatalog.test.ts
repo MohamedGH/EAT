@@ -18,6 +18,27 @@ test('name search merges all three catalogues and labels CIQUAL provenance',asyn
  const products=await searchFoodProducts('pomme',{fetcher,ciqualRows,now});
  assert.deepEqual(products.map(p=>p.nutritionSource),['openfoodfacts','usda','ciqual']);assert.equal(products[2].nutriments?.['energy-kcal_100g'],52);assert.equal(products[2].confidence,'official_reference');
 });
+test('USDA mineral nutrient identifiers are mapped with consistent mg and µg units',async()=>{
+ const fetcher=async(input:RequestInfo|URL)=>String(input).includes('openfoodfacts.org')?response({status:0}):response({foods:[{description:'Mineral sample',foodNutrients:[
+  {nutrientNumber:'1087',value:120},{nutrientNumber:'1090',value:30},{nutrientNumber:'1092',value:250},
+  {nutrientNumber:'1093',value:80},{nutrientNumber:'1091',value:90},{nutrientNumber:'1089',value:1.2},
+  {nutrientNumber:'1095',value:0.8},{nutrientNumber:'1098',value:0.1},{nutrientNumber:'1101',value:0.2},
+  {nutrientNumber:'1100',value:15},{nutrientNumber:'1103',value:4},
+ ]}]});
+ const p=await searchFoodProducts('Mineral sample',{fetcher,ciqualRows:[],now});
+ const n=p.find(item=>item.nutritionSource==='usda')?.nutriments;
+ assert.equal(n?.calcium_100g,120);assert.equal(n?.magnesium_100g,30);
+ assert.equal(n?.sodium_100g,80);assert.equal(n?.iron_100g,1.2);
+ assert.equal(n?.iodine_100g,15);assert.equal(n?.selenium_100g,4);
+});
+test('CIQUAL mineral fields are normalized for daily calculation',async()=>{
+ resetCiqualCacheForTests();
+ const rows:CiqualRow[]=[{alim_code:'77',alim_nom_fr:'Aliment riche en minéraux',calcium_mg_100g:145,magnesium_mg_100g:22,potassium_mg_100g:310,sodium_mg_100g:12,phosphorus_mg_100g:95,fer_mg_100g:1.4,zinc_mg_100g:0.7,cuivre_mg_100g:0.12,manganese_mg_100g:0.3,iode_µg_100g:8,selenium_µg_100g:2}];
+ const products=await searchFoodProducts('Aliment riche en minéraux',{fetcher:async()=>response({products:[]}),ciqualRows:rows,now});
+ const n=products.find(item=>item.nutritionSource==='ciqual')?.nutriments;
+ assert.equal(n?.calcium_100g,145);assert.equal(n?.magnesium_100g,22);
+ assert.equal(n?.iodine_100g,8);assert.equal(n?.selenium_100g,2);
+});
 test('source outage is tolerated and missing nutrients remain undefined',async()=>{
  resetCiqualCacheForTests();const products=await searchFoodProducts('pomme',{fetcher:async()=>{throw new Error('offline');},ciqualRows:[{alim_code:'1',alim_nom_fr:'Pomme',energie_kcal_100g:52}],now});
  assert.equal(products.length,1);assert.equal(products[0].nutriments?.proteins_100g,undefined);
