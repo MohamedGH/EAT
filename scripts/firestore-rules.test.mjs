@@ -201,6 +201,20 @@ test('un utilisateur vérifié peut créer un repas daté et lui rattacher des a
     doc(db, 'users/user_1/entries/entry_bad_meal'),
     entryData('entry_bad_meal', { mealId: 'invalid meal id' })
   ));
+
+  await assertSucceeds(updateDoc(mealRef, {
+    name: 'Déjeuner modifié',
+    dateKey: '2026-12-21',
+    timeStr: '13:00',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(db, 'users/user_1/entries/entry_in_meal'), {
+    dateKey: '2026-12-21',
+    timeStr: '13:00',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(deleteDoc(doc(db, 'users/user_1/entries/entry_in_meal')));
+  await assertSucceeds(deleteDoc(mealRef));
 });
 
 test('les repas restent privés et leur date est obligatoire', async () => {
