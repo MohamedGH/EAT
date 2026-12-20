@@ -476,8 +476,8 @@ export function useNutritionStore() {
       setActionError(null);
       const name = draft.name.trim().slice(0, 80);
       if (!name) return 'Donnez un nom à ce repas.';
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(draft.dateKey)) return 'La date du repas est invalide.';
-      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(draft.timeStr)) return 'L’heure du repas est invalide.';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.dateKey)) return 'La date du repas est invalide.';
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.timeStr)) return 'L’heure du repas est invalide.';
       if (!['breakfast', 'lunch', 'snack', 'dinner'].includes(draft.mealMoment)) return 'Choisissez un moment de repas valide.';
       const id = generateSafeId('meal');
       const meal: MealRecord = { ...draft, id, name };
