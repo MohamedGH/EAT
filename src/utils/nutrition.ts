@@ -342,6 +342,20 @@ export function getQuickAddSuggestions(
   });
 }
 
+export const MICRONUTRIENT_REFERENCES: Record<MicronutrientKey, { label: string; unit: 'mg' | 'µg'; reference: number; source: string }> = {
+  calcium: { label: 'Calcium', unit: 'mg', reference: 800, source: 'VNR UE' },
+  magnesium: { label: 'Magnésium', unit: 'mg', reference: 375, source: 'VNR UE' },
+  potassium: { label: 'Potassium', unit: 'mg', reference: 2000, source: 'VNR UE' },
+  sodium: { label: 'Sodium', unit: 'mg', reference: 2000, source: 'OMS' },
+  phosphorus: { label: 'Phosphore', unit: 'mg', reference: 700, source: 'VNR UE' },
+  iron: { label: 'Fer', unit: 'mg', reference: 14, source: 'VNR UE' },
+  zinc: { label: 'Zinc', unit: 'mg', reference: 10, source: 'VNR UE' },
+  copper: { label: 'Cuivre', unit: 'mg', reference: 1, source: 'VNR UE' },
+  manganese: { label: 'Manganèse', unit: 'mg', reference: 2, source: 'VNR UE' },
+  iodine: { label: 'Iode', unit: 'µg', reference: 150, source: 'VNR UE' },
+  selenium: { label: 'Sélénium', unit: 'µg', reference: 55, source: 'VNR UE' },
+};
+
 export const DEFAULT_SETTINGS: UserSettings = {
   dailyCalorieGoal: 2000,
   dailyHydrationGoalMl: 2000,
@@ -463,6 +477,9 @@ export function summarizeDay(
   let drinkCalories = 0;
   let totalFoodWeightG = 0;
   let totalDrinkVolumeMl = 0;
+  const micronutrients = Object.fromEntries(MICRONUTRIENT_KEYS.map((key) => [key, {
+    amount: 0, knownEntries: 0, totalEntries: dayEntries.length,
+  }])) as DaySummary['micronutrients'];
 
   const byMoment: Record<MealMoment, { calories: number; count: number }> = {
     breakfast: { calories: 0, count: 0 },
@@ -481,6 +498,12 @@ export function summarizeDay(
     }
     byMoment[entry.mealMoment].calories += entry.totalCalories;
     byMoment[entry.mealMoment].count += 1;
+    for (const key of MICRONUTRIENT_KEYS) {
+      const value = entry.micronutrientsPer100?.[key];
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) continue;
+      micronutrients[key].amount += value * entry.totalWeight / 100;
+      micronutrients[key].knownEntries += 1;
+    }
   }
 
   const totalCalories = foodCalories + drinkCalories;
