@@ -161,6 +161,7 @@ export default function App() {
   const [prefillMealMoment, setPrefillMealMoment] = useState<MealMoment>(() => getDefaultMealMomentForHour(new Date().getHours()));
   const [prefillMealId, setPrefillMealId] = useState<string | null>(null);
   const [prefillMealDateKey, setPrefillMealDateKey] = useState<string | null>(null);
+  const [prefillMealTime, setPrefillMealTime] = useState<string | null>(null);
   const [prefillCategory, setPrefillCategory] = useState<IntakeCategory>('food');
   const modalReturnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -272,6 +273,7 @@ export default function App() {
     setPrefillItem(null);
     setPrefillMealId(null);
     setPrefillMealDateKey(selectedDate);
+    setPrefillMealTime(null);
     setPrefillCategory('food');
     setPrefillQuantity(1);
     setPrefillWeightMode('auto');
@@ -287,6 +289,7 @@ export default function App() {
     setPrefillItem(null);
     setPrefillMealId(entry.mealId ?? null);
     setPrefillMealDateKey(entry.dateKey);
+    setPrefillMealTime(entry.timeStr);
     setPrefillCategory(entry.category);
     setEditingEntry(entry);
     setModalOpen(true);
@@ -300,6 +303,7 @@ export default function App() {
     setPrefillItem(item);
     setPrefillMealId(null);
     setPrefillMealDateKey(selectedDate);
+    setPrefillMealTime(null);
     setPrefillCategory(item.category);
     setPrefillQuantity(initialQuantity);
     setPrefillWeightMode(initialWeightMode);
@@ -316,6 +320,7 @@ export default function App() {
     setPrefillItem(null);
     setPrefillMealId(meal.id);
     setPrefillMealDateKey(meal.dateKey);
+    setPrefillMealTime(meal.timeStr);
     setPrefillCategory(category);
     setPrefillQuantity(1);
     setPrefillWeightMode('auto');
@@ -750,6 +755,7 @@ export default function App() {
               setPrefillItem(null);
               setPrefillMealId(null);
               setPrefillMealDateKey(null);
+              setPrefillMealTime(null);
               setPrefillCategory('food');
               setPrefillQuantity(1);
               setPrefillWeightMode('auto');
@@ -765,6 +771,7 @@ export default function App() {
             prefillManualWeight={prefillManualWeight}
             prefillMealMoment={prefillMealMoment}
             prefillMealId={prefillMealId}
+            prefillMealTime={prefillMealTime}
             prefillCategory={prefillCategory}
             returnFocusTarget={modalReturnFocusRef.current}
             onSubmit={handleSubmitEntry}
