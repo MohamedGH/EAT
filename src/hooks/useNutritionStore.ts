@@ -28,7 +28,7 @@ import {
   signInWithGoogle,
   signOutAccount,
 } from '../lib/firebase';
-import type { CatalogItem, IntakeEntry, MealRecord, MicronutrientsPer100, PersonalMealRoutine, UserSettings } from '../types/nutrition';
+import type { CatalogItem, IntakeEntry, MealRecord, MacronutrientsPer100, MicronutrientsPer100, PersonalMealRoutine, UserSettings } from '../types/nutrition';
 import type { SuggestionFeedback } from '../utils/nutrition';
 import { validatePersonalMealRoutine } from '../utils/personalMealRoutines';
 import {
@@ -127,6 +127,7 @@ function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEnt
     kcalPer100: Number(data.kcalPer100),
     totalCalories: Number(data.totalCalories),
     ...(data.micronutrientsPer100 && typeof data.micronutrientsPer100 === 'object' ? { micronutrientsPer100: data.micronutrientsPer100 as MicronutrientsPer100 } : {}),
+    ...(data.macronutrientsPer100 && typeof data.macronutrientsPer100 === 'object' ? { macronutrientsPer100: data.macronutrientsPer100 as MacronutrientsPer100 } : {}),
     ...(typeof data.nutritionSource === 'string' ? { nutritionSource: data.nutritionSource as IntakeEntry['nutritionSource'] } : {}),
     ...(typeof data.nutritionSourceReference === 'string' ? { nutritionSourceReference: data.nutritionSourceReference } : {}),
     ...(typeof data.nutritionRetrievedAt === 'string' ? { nutritionRetrievedAt: data.nutritionRetrievedAt } : {}),
@@ -148,6 +149,7 @@ export interface NewEntryPayload {
   kcalPer100: number;
   totalCalories: number;
   micronutrientsPer100?: MicronutrientsPer100;
+  macronutrientsPer100?: MacronutrientsPer100;
   nutritionSource?: IntakeEntry['nutritionSource'];
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
