@@ -25,11 +25,12 @@ async function getJson(url:string, headers:Record<string,string>={}):Promise<{da
 }
 function numeric(value:unknown):number|undefined { const n=typeof value==='number'?value:Number(value);return Number.isFinite(n)?n:undefined; }
 function offNutrients(raw:any):NutrientSnapshot {
- const n=raw?.nutriments||{};return {energy:numeric(n['energy-kcal_100g']??n['energy-kcal_value']),proteins:numeric(n.proteins_100g),carbohydrates:numeric(n.carbohydrates_100g),fat:numeric(n.fat_100g),sugars:numeric(n.sugars_100g),fiber:numeric(n.fiber_100g),salt:numeric(n.salt_100g)};
+ const n=raw?.nutriments||{};
+ return {energy:numeric(n['energy-kcal_100g']??n['energy-kcal_value']),proteins:numeric(n.proteins_100g),carbohydrates:numeric(n.carbohydrates_100g),fat:numeric(n.fat_100g),sugars:numeric(n.sugars_100g),fiber:numeric(n.fiber_100g),salt:numeric(n.salt_100g),calcium:numeric(n.calcium_100g),magnesium:numeric(n.magnesium_100g),potassium:numeric(n.potassium_100g),sodium:numeric(n.sodium_100g),phosphorus:numeric(n.phosphorus_100g),iron:numeric(n.iron_100g),zinc:numeric(n.zinc_100g),copper:numeric(n.copper_100g),manganese:numeric(n.manganese_100g),iodine:numeric(n.iodine_100g),selenium:numeric(n.selenium_100g)};
 }
 function usdaNutrients(raw:any):NutrientSnapshot {
  const list=Array.isArray(raw?.foodNutrients)?raw.foodNutrients:[];const value=(id:string)=>numeric(list.find((n:any)=>String(n.nutrientNumber??n.number??'')===id)?.value);
- const sodium=value('1093');return {energy:value('1008'),proteins:value('1003'),carbohydrates:value('1005'),fat:value('1004'),sugars:value('2000'),fiber:value('1079'),salt:sodium===undefined?undefined:sodium*2.5/1000};
+ const sodium=value('1093');return {energy:value('1008'),proteins:value('1003'),carbohydrates:value('1005'),fat:value('1004'),sugars:value('2000'),fiber:value('1079'),salt:sodium===undefined?undefined:sodium*2.5/1000,calcium:value('1087'),magnesium:value('1090'),potassium:value('1092'),sodium,phosphorus:value('1091'),iron:value('1089'),zinc:value('1095'),copper:value('1098'),manganese:value('1101'),iodine:value('1100'),selenium:value('1103')};
 }
 async function lookupOff(ean:string):Promise<SourceSnapshot>{
  const fields='code,product_name,product_name_fr,brands,nutriments';
@@ -49,7 +50,10 @@ async function lookupUsda(ean:string):Promise<SourceSnapshot>{
 function findCiqual(name:string) {
  let best:{name:string;score:number;code:string}|null=null;
  for(const row of ciqualRows){const score=ciqualCandidateScore(name,row.alim_nom_fr);if(!best||score>best.score)best={name:row.alim_nom_fr,score,code:row.alim_code};}
- return best&&best.score>=0.25?best:null;
+ if(!best||best.score<0.25)return null;
+ const row=ciqualRows.find(item=>item.alim_code===best!.code)!;
+ const value=(key:string)=>numeric((row as any)[key]);
+ return {...best,nutrients:{calcium:value('calcium_mg_100g'),magnesium:value('magnesium_mg_100g'),potassium:value('potassium_mg_100g'),sodium:value('sodium_mg_100g'),phosphorus:value('phosphorus_mg_100g'),iron:value('fer_mg_100g'),zinc:value('zinc_mg_100g'),copper:value('cuivre_mg_100g'),manganese:value('manganese_mg_100g'),iodine:value('iode_µg_100g'),selenium:value('selenium_µg_100g')}};
 }
 const results:BenchmarkResult[]=[];
 for(let i=0;i<products.length;i++){
@@ -82,6 +86,14 @@ const markdown=[
 `| Produit avec énergie renseignée dans au moins une source | ${summary.withEnergy}/100 (${pct(summary.withEnergyRate)}) |`,
 `| Candidats CIQUAL génériques à vérifier manuellement | ${summary.ciqualGenericCandidates} |`,
 `| Moyenne de nutriments renseignés par fiche trouvée (sur 7) | ${summary.averageNutrientsPerFoundRecord.toFixed(2)} |`,
+'',
+'## Couverture minérale par catalogue',
+'',
+'Les 11 minéraux sont contrôlés séparément. Une valeur absente reste inconnue et ne vaut jamais zéro.',
+'',
+'| Minéral | OFF /100 fiches exactes | USDA /100 fiches exactes | Candidat CIQUAL /100 |',
+'|---|---:|---:|---:|',
+...([['calcium','Calcium'],['magnesium','Magnésium'],['potassium','Potassium'],['sodium','Sodium'],['phosphorus','Phosphore'],['iron','Fer'],['zinc','Zinc'],['copper','Cuivre'],['manganese','Manganèse'],['iodine','Iode'],['selenium','Sélénium']] as const).map(([key,label]) => { const count=(source:keyof BenchmarkResult)=>results.filter(r=>r[source].status==='found'&&typeof (r[source].nutrients as any)?.[key]==='number').length; const ciqual=results.filter(r=>r.ciqualCandidate&&(r.ciqualCandidate.score??0)>=0.35&&typeof (r.ciqualCandidate.nutrients as any)?.[key]==='number').length; return `| ${label} | ${count('openfoodfacts')} | ${count('usda')} | ${ciqual} |`; }),
 '',
 '## Interprétation',
 '',
