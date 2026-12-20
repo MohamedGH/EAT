@@ -261,6 +261,19 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
   };
 
   const chooseProduct = (product: FoodProduct) => setSelected(product);
+  const updateSelectedNutrient = (key: string, rawValue: string) => {
+    setSelected(current => {
+      if (!current) return current;
+      const next = { ...(current.nutriments ?? {}) };
+      if (rawValue.trim() === '') delete next[key];
+      else {
+        const value = Number(rawValue.replace(',', '.'));
+        if (!Number.isFinite(value) || value < 0 || value > 100000) return current;
+        next[key] = value;
+      }
+      return { ...current, nutriments: next };
+    });
+  };
   const addSelected = () => {
     if (!selected) return;
     const energy = nutrient(selected.nutriments, 'energy-kcal_100g', 'energy-kcal_value') ?? ((nutrient(selected.nutriments, 'energy_100g') ?? Number.NaN) / 4.184);
@@ -331,6 +344,23 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
 
           {selected && <div className="rounded-2xl border border-[#cbdcc7] bg-[#f7faf4] p-4 sm:p-5">
             <div className="flex items-start gap-3">{selected.image_url && <img src={selected.image_url} alt="" className="h-16 w-16 rounded-xl bg-white object-contain" />}<div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wide text-[#286444]">Produit identifié · {sourceLabel(selected.nutritionSource)}</p><h2 className="mt-1 text-base font-bold text-[#1d3325]">{selected.product_name_fr || selected.product_name}</h2><p className="mt-1 text-xs text-[#7b887d]">{selected.brands} {selected.quantity && `· ${selected.quantity}`}</p></div></div>
+            {selected.nutritionSource === 'manual_label' && <section className="mt-4 rounded-xl border border-[#d8e4d2] bg-white p-3 sm:p-4" aria-label="Correction des valeurs reconnues par OCR">
+              <div className="mb-3"><h3 className="text-sm font-bold text-[#263b2d]">Vérifier et corriger les valeurs OCR</h3><p className="mt-1 text-xs leading-5 text-[#718075]">Modifiez chaque valeur avant l’enregistrement. Laissez un champ vide si la valeur est absente de l’étiquette. Toutes les valeurs sont rapportées à 100 g / 100 ml.</p></div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {([
+                  ['Énergie', 'energy-kcal_100g', 'kcal'], ['Protéines', 'proteins_100g', 'g'],
+                  ['Glucides', 'carbohydrates_100g', 'g'], ['Lipides', 'fat_100g', 'g'],
+                  ['Acides gras saturés', 'saturated-fat_100g', 'g'], ['Sucres', 'sugars_100g', 'g'],
+                  ['Fibres', 'fiber_100g', 'g'], ['Sel', 'salt_100g', 'g'],
+                  ['Calcium', 'calcium_100g', 'mg'], ['Magnésium', 'magnesium_100g', 'mg'],
+                  ['Potassium', 'potassium_100g', 'mg'], ['Sodium', 'sodium_100g', 'mg'],
+                  ['Phosphore', 'phosphorus_100g', 'mg'], ['Fer', 'iron_100g', 'mg'],
+                  ['Zinc', 'zinc_100g', 'mg'], ['Cuivre', 'copper_100g', 'mg'],
+                  ['Manganèse', 'manganese_100g', 'mg'], ['Iode', 'iodine_100g', 'µg'],
+                  ['Sélénium', 'selenium_100g', 'µg'],
+                ] as const).map(([label, key, unit]) => <label key={key} className="block min-w-0 text-xs font-semibold text-[#536357]">{label}<span className="mt-1 flex items-center gap-2 rounded-lg border border-[#dfe7dc] bg-[#fbfcf9] px-2"><input type="number" min="0" max="100000" step="any" inputMode="decimal" value={nutrient(selected.nutriments, key) ?? ''} onChange={event => updateSelectedNutrient(key, event.target.value)} aria-label={label + ' pour 100 g'} className="min-w-0 w-full bg-transparent py-2 text-sm font-bold text-[#263b2d] outline-none" placeholder="Non renseigné" /><span className="shrink-0 text-[10px] text-[#8a968c]">{unit}</span></span></label>)}
+              </div>
+            </section>}
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[['Énergie', `${nutrient(selected.nutriments, 'energy-kcal_100g') ?? '—'} kcal`], ['Protéines', readNutriValue(selected.nutriments, 'proteins_100g')], ['Glucides', readNutriValue(selected.nutriments, 'carbohydrates_100g')], ['Lipides', readNutriValue(selected.nutriments, 'fat_100g')], ['Sucres', readNutriValue(selected.nutriments, 'sugars_100g')], ['Fibres', readNutriValue(selected.nutriments, 'fiber_100g')], ['Acides saturés', readNutriValue(selected.nutriments, 'saturated-fat_100g')], ['Sel', readNutriValue(selected.nutriments, 'salt_100g')]].map(([label, value]) => <div key={label} className="rounded-xl bg-white p-3"><span className="block text-[10px] text-[#7b887d]">{label}</span><strong className="mt-1 block text-sm text-[#263b2d]">{value}</strong><span className="text-[9px] text-[#9aa49a]">pour 100 g</span></div>)}
             </div>
