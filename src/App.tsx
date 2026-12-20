@@ -180,6 +180,8 @@ export default function App() {
     addEntries,
     meals,
     createMeal,
+    updateMeal,
+    deleteMeal,
     personalMealRoutines,
     savePersonalMealRoutine,
     deletePersonalMealRoutine,
@@ -445,7 +447,7 @@ export default function App() {
 
             <div className="grid items-start gap-5 lg:grid-cols-12 lg:gap-6">
               <div className="min-w-0 space-y-4 lg:col-span-8">
-                <MealsPanel meals={meals} entries={entries} selectedDate={selectedDate} onCreateMeal={createMeal} onAddFood={handleAddFoodToMeal} onSaveTemplate={handleSaveMealTemplate} />
+                <MealsPanel meals={meals} entries={entries} selectedDate={selectedDate} onCreateMeal={createMeal} onUpdateMeal={updateMeal} onDeleteMeal={deleteMeal} onAddFood={handleAddFoodToMeal} onSaveTemplate={handleSaveMealTemplate} />
 
                 <JournalTimeline
                   entries={entries}
