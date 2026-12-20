@@ -57,6 +57,15 @@ function mapProduct(product: FoodProduct): CatalogItem {
     const value = nutrient(product.nutriments, field);
     return value === undefined ? [] : [[key, value]];
   })) as CatalogItem['micronutrientsPer100'];
+  const macroFields: Array<[keyof NonNullable<CatalogItem['macronutrientsPer100']>, string]> = [
+    ['proteins', 'proteins_100g'], ['carbohydrates', 'carbohydrates_100g'],
+    ['fat', 'fat_100g'], ['saturatedFat', 'saturated-fat_100g'],
+    ['sugars', 'sugars_100g'], ['fiber', 'fiber_100g'], ['salt', 'salt_100g'],
+  ];
+  const macronutrientsPer100 = Object.fromEntries(macroFields.flatMap(([key, field]) => {
+    const value = nutrient(product.nutriments, field);
+    return value === undefined ? [] : [[key, value]];
+  })) as CatalogItem['macronutrientsPer100'];
   return {
     id: `${product.nutritionSource}_${(product.code || product.product_name || 'product').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`,
     name: [product.product_name_fr || product.product_name, product.brands].filter(Boolean).join(' — ').slice(0, 120) || 'Produit alimentaire',
@@ -68,6 +77,7 @@ function mapProduct(product: FoodProduct): CatalogItem {
     nutritionSourceReference: product.sourceReference,
     nutritionRetrievedAt: product.retrievedAt,
     ...(Object.keys(micronutrientsPer100 ?? {}).length ? { micronutrientsPer100 } : {}),
+    ...(Object.keys(macronutrientsPer100 ?? {}).length ? { macronutrientsPer100 } : {}),
   };
 }
 function sourceLabel(source: FoodProduct['nutritionSource']): string {
@@ -138,6 +148,7 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraFileRef = useRef<HTMLInputElement>(null);
   const frameRef = useRef<number | null>(null);
   const barcodeDetectorRef = useRef<BarcodeDetectorLike | null>(null);
 
@@ -324,8 +335,9 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
               <ImagePlus className="mx-auto h-8 w-8 text-[#4c7859]" />
               <h2 className="mt-2 text-sm font-bold text-[#263b2d]">{mode === 'package' ? 'Photographier le devant de l’emballage' : 'Photographier le tableau nutritionnel'}</h2>
               <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-[#7b887d]">{mode === 'package' ? 'Le code-barres est détecté en priorité. Sinon, le texte est lu avec un moteur OCR exécuté dans le navigateur.' : 'Prenez une photo nette du tableau. L’OCR lit le français et l’anglais ; vérifiez les valeurs avant validation.'}</p>
-              <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void processPhoto(file); event.currentTarget.value = ''; }} />
-              <button type="button" onClick={() => fileRef.current?.click()} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white"><Camera className="h-4 w-4" /> Prendre une photo / choisir une image</button>
+              <input ref={cameraFileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void processPhoto(file); event.currentTarget.value = ''; }} />
+              <input ref={fileRef} type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic,.heif" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void processPhoto(file); event.currentTarget.value = ''; }} />
+              <div className="mt-4 flex flex-wrap justify-center gap-2"><button type="button" onClick={() => cameraFileRef.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white"><Camera className="h-4 w-4" /> Prendre une photo</button><button type="button" onClick={() => fileRef.current?.click()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#dce6d8] bg-white px-4 text-xs font-bold text-[#1d5b3b]"><ImagePlus className="h-4 w-4" /> Importer un fichier image</button></div>
             </div>
             {photoUrl && <img src={photoUrl} alt="Photo du produit ou de son étiquette" className="mx-auto max-h-64 rounded-xl border border-[#e4eadf] object-contain" />}
             {recognizedText && <div className="rounded-xl border border-[#e4eadf] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-[#718075]">Texte reconnu par le navigateur</p><pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap text-xs text-[#536357]">{recognizedText}</pre></div>}
