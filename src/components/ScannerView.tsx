@@ -1,28 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, ImagePlus, LoaderCircle, Search, ScanLine, X } from 'lucide-react';
 import type { CatalogItem } from '../types/nutrition';
+import { findFoodByBarcode, searchFoodProducts, type FoodCatalogProduct } from '../services/foodCatalog';
 
 type Nutriments = Record<string, number | string | undefined>;
-interface FoodProduct {
-  code?: string;
-  product_name?: string;
-  product_name_fr?: string;
-  brands?: string;
-  quantity?: string;
-  image_url?: string;
-  nutriments?: Nutriments;
-  ingredients_text?: string;
-  allergens?: string;
-  allergens_tags?: string[];
-  nutriscore_grade?: string;
-  nova_group?: number;
-  categories_tags?: string[];
-}
-interface ProductResult {
-  product: FoodProduct;
-  status: number;
-  status_verbose?: string;
-}
+type FoodProduct = FoodCatalogProduct;
 interface BarcodeDetectorLike {
   detect(source: ImageBitmap | HTMLVideoElement): Promise<Array<{ rawValue?: string }>>;
 }
@@ -32,7 +14,6 @@ interface TextDetectorLike {
 interface ScannerViewProps {
   onAddToJournal: (item: CatalogItem) => void;
 }
-const OFF_FIELDS = 'code,product_name,product_name_fr,brands,quantity,image_url,nutriments,ingredients_text,allergens,allergens_tags,nutriscore_grade,nova_group,categories_tags';
 const asNumber = (value: unknown): number | undefined => {
   if (value === null || value === undefined || value === '') return undefined;
   const number = typeof value === 'number' ? value : Number(value);
@@ -49,7 +30,7 @@ function mapProduct(product: FoodProduct): CatalogItem {
   const kcal = nutrient(product.nutriments, 'energy-kcal_100g', 'energy-kcal_value')
     ?? ((nutrient(product.nutriments, 'energy_100g') ?? 0) / 4.184);
   return {
-    id: `off_${(product.code || product.product_name || 'product').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`,
+    id: `${product.nutritionSource}_${(product.code || product.product_name || 'product').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`,
     name: [product.product_name_fr || product.product_name, product.brands].filter(Boolean).join(' — ').slice(0, 120) || 'Produit alimentaire',
     category: product.categories_tags?.some((tag) => /beverages|drinks|boissons/i.test(tag)) ? 'drink' : 'food',
     unitLabel: product.categories_tags?.some((tag) => /beverages|drinks|boissons/i.test(tag)) ? 'verre' : 'portion',
@@ -57,49 +38,18 @@ function mapProduct(product: FoodProduct): CatalogItem {
     kcalPer100: Math.max(0, Math.min(950, Math.round(kcal))),
   };
 }
+function sourceLabel(source: FoodProduct['nutritionSource']): string {
+  return source === 'openfoodfacts' ? 'Open Food Facts' : source === 'ciqual' ? 'CIQUAL · ANSES 2025' : 'USDA FoodData Central';
+}
 function readNutriValue(values: Nutriments | undefined, key: string): string {
   const value = nutrient(values, key);
   return value === undefined ? 'Non renseigné' : `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} g`;
 }
-const VERIFIED_BARCODE_FALLBACKS: Record<string, FoodProduct> = {
-  // EAN vérifié chez plusieurs distributeurs français : eau minérale Volvic 1,5 L.
-  '3057640257773': {
-    code: '3057640257773',
-    product_name_fr: 'Eau minérale naturelle Volvic',
-    brands: 'Volvic',
-    quantity: '1,5 L',
-    categories_tags: ['en:beverages', 'en:waters'],
-    nutriments: {
-      'energy-kcal_100g': 0,
-      'energy-kj_100g': 0,
-      proteins_100g: 0,
-      carbohydrates_100g: 0,
-      sugars_100g: 0,
-      fat_100g: 0,
-      'saturated-fat_100g': 0,
-      fiber_100g: 0,
-      salt_100g: 0,
-    },
-    ingredients_text: 'Eau minérale naturelle',
-  },
-};
 async function lookupBarcode(code: string): Promise<FoodProduct> {
-  const response = await fetch(`https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`, {
-    headers: { 'User-Agent': 'CarnetCal/1.0 (food diary)' },
-  });
-  if (!response.ok) throw new Error(`Open Food Facts est indisponible (HTTP ${response.status}).`);
-  const data = await response.json() as ProductResult;
-  if (data.status === 1 && data.product) return data.product;
-  const verifiedFallback = VERIFIED_BARCODE_FALLBACKS[code];
-  if (verifiedFallback) return verifiedFallback;
-  throw new Error('Aucun produit trouvé pour ce code-barres dans Open Food Facts. Essayez la recherche par nom ou la photo de l’emballage.');
+  return findFoodByBarcode(code);
 }
 async function searchProducts(query: string): Promise<FoodProduct[]> {
-  const params = new URLSearchParams({ search_terms: query, fields: OFF_FIELDS, page_size: '8', json: '1' });
-  const response = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?${params}`);
-  if (!response.ok) throw new Error(`La recherche est indisponible (HTTP ${response.status}).`);
-  const data = await response.json() as { products?: FoodProduct[] };
-  return (data.products || []).filter((product) => product.product_name || product.product_name_fr);
+  return searchFoodProducts(query);
 }
 function extractBarcode(value: string): string {
   return value.replace(/\D/g, '');
@@ -333,22 +283,22 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
 
           {busy && <div role="status" className="flex items-center gap-2 text-xs text-[#536357]"><LoaderCircle className="h-4 w-4 animate-spin" /> Recherche du produit…</div>}
           {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}</p>}
-          {products.length > 0 && <div className="space-y-2"><h2 className="text-sm font-bold text-[#263b2d]">Produits correspondants</h2>{products.map((product, index) => <button key={product.code || `${product.product_name}-${index}`} type="button" onClick={() => chooseProduct(product)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected === product ? 'border-[#4b8a5e] bg-[#edf4e8]' : 'border-[#e4eadf] bg-white hover:bg-[#f7f8f3]'}`}>{product.image_url ? <img src={product.image_url} alt="" className="h-14 w-14 rounded-lg object-contain" /> : <span className="h-14 w-14 rounded-lg bg-[#f0f3ec]" />}<span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-[#263b2d]">{product.product_name_fr || product.product_name}</span><span className="mt-1 block truncate text-[10px] text-[#7b887d]">{product.brands || 'Marque non renseignée'} · {product.quantity || 'Format non renseigné'}</span><span className="mt-1 block text-[10px] text-[#536357]">{nutrient(product.nutriments, 'energy-kcal_100g') ?? '—'} kcal / 100 g</span></span>{selected === product && <Check className="h-4 w-4 text-[#286444]" />}</button>)}</div>}
+          {products.length > 0 && <div className="space-y-2"><h2 className="text-sm font-bold text-[#263b2d]">Produits correspondants</h2>{products.map((product, index) => <button key={product.code || `${product.product_name}-${index}`} type="button" onClick={() => chooseProduct(product)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected === product ? 'border-[#4b8a5e] bg-[#edf4e8]' : 'border-[#e4eadf] bg-white hover:bg-[#f7f8f3]'}`}>{product.image_url ? <img src={product.image_url} alt="" className="h-14 w-14 rounded-lg object-contain" /> : <span className="h-14 w-14 rounded-lg bg-[#f0f3ec]" />}<span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-[#263b2d]">{product.product_name_fr || product.product_name}</span><span className="mt-1 block truncate text-[10px] text-[#7b887d]">{product.brands || 'Marque non renseignée'} · {product.quantity || 'Format non renseigné'} · {sourceLabel(product.nutritionSource)}</span><span className="mt-1 block text-[10px] text-[#536357]">{nutrient(product.nutriments, 'energy-kcal_100g') ?? '—'} kcal / 100 g</span></span>{selected === product && <Check className="h-4 w-4 text-[#286444]" />}</button>)}</div>}
 
           {selected && <div className="rounded-2xl border border-[#cbdcc7] bg-[#f7faf4] p-4 sm:p-5">
-            <div className="flex items-start gap-3">{selected.image_url && <img src={selected.image_url} alt="" className="h-16 w-16 rounded-xl bg-white object-contain" />}<div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wide text-[#286444]">Produit identifié · Open Food Facts</p><h2 className="mt-1 text-base font-bold text-[#1d3325]">{selected.product_name_fr || selected.product_name}</h2><p className="mt-1 text-xs text-[#7b887d]">{selected.brands} {selected.quantity && `· ${selected.quantity}`}</p></div></div>
+            <div className="flex items-start gap-3">{selected.image_url && <img src={selected.image_url} alt="" className="h-16 w-16 rounded-xl bg-white object-contain" />}<div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-wide text-[#286444]">Produit identifié · {sourceLabel(selected.nutritionSource)}</p><h2 className="mt-1 text-base font-bold text-[#1d3325]">{selected.product_name_fr || selected.product_name}</h2><p className="mt-1 text-xs text-[#7b887d]">{selected.brands} {selected.quantity && `· ${selected.quantity}`}</p></div></div>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[['Énergie', `${nutrient(selected.nutriments, 'energy-kcal_100g') ?? '—'} kcal`], ['Protéines', readNutriValue(selected.nutriments, 'proteins_100g')], ['Glucides', readNutriValue(selected.nutriments, 'carbohydrates_100g')], ['Lipides', readNutriValue(selected.nutriments, 'fat_100g')], ['Sucres', readNutriValue(selected.nutriments, 'sugars_100g')], ['Fibres', readNutriValue(selected.nutriments, 'fiber_100g')], ['Acides saturés', readNutriValue(selected.nutriments, 'saturated-fat_100g')], ['Sel', readNutriValue(selected.nutriments, 'salt_100g')]].map(([label, value]) => <div key={label} className="rounded-xl bg-white p-3"><span className="block text-[10px] text-[#7b887d]">{label}</span><strong className="mt-1 block text-sm text-[#263b2d]">{value}</strong><span className="text-[9px] text-[#9aa49a]">pour 100 g</span></div>)}
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-[#536357]"><span className="rounded-lg bg-white px-2.5 py-1.5">Nutri-Score : {selected.nutriscore_grade?.toUpperCase() || 'Non renseigné'}</span><span className="rounded-lg bg-white px-2.5 py-1.5">NOVA : {selected.nova_group || 'Non renseigné'}</span></div>
             {selected.ingredients_text && <p className="mt-3 text-xs leading-5 text-[#536357]"><strong>Ingrédients : </strong>{selected.ingredients_text}</p>}
             {(selected.allergens || selected.allergens_tags?.length) && <p className="mt-2 text-xs text-amber-800"><strong>Allergènes : </strong>{selected.allergens || selected.allergens_tags?.join(', ')}</p>}
-            <p className="mt-3 text-[10px] text-[#7b887d]">Données collaboratives Open Food Facts. Les champs absents ne sont pas interprétés comme zéro. Vérifiez l’étiquette du produit.</p>
+            <p className="mt-3 text-[10px] text-[#7b887d]">Source : {sourceLabel(selected.nutritionSource)} · Récupéré le {new Date(selected.retrievedAt).toLocaleString('fr-FR')}. {selected.sourceReference} Les champs absents ne sont pas interprétés comme zéro. Vérifiez l’étiquette du produit.</p>
             <button type="button" onClick={addSelected} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white"><Check className="h-4 w-4" /> Ajouter au journal alimentaire</button>
           </div>}
         </div>
       </section>
-      <p className="text-center text-[10px] text-[#8a968c]">Catalogue nutritionnel : Open Food Facts · Lecture caméra et OCR selon les capacités du navigateur et les autorisations accordées.</p>
+      <p className="text-center text-[10px] text-[#8a968c]">Catalogues gratuits : Open Food Facts, CIQUAL 2025 (ANSES) et USDA FoodData Central. Provenance affichée pour chaque résultat.</p>
     </div>
   );
 }

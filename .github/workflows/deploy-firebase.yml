@@ -26,6 +26,18 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Python for CIQUAL import
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CIQUAL importer
+        run: python -m pip install --disable-pip-version-check openpyxl
+
+      - name: Import official ANSES CIQUAL 2025 data
+        continue-on-error: true
+        run: python scripts/import-ciqual.py
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
 
