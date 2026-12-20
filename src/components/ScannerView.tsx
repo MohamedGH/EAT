@@ -86,7 +86,7 @@ async function searchProducts(query: string): Promise<FoodProduct[]> {
 function extractBarcode(value: string): string {
   return value.replace(/\D/g, '');
 }
-function parseLabelNutrition(text: string): Nutriments {
+export function parseLabelNutrition(text: string): Nutriments {
   const find = (pattern: RegExp): number | undefined => { const match = text.match(pattern); return match ? Number(match[1].replace(',', '.')) : undefined; };
   const result: Nutriments = {};
   const energy = find(/(?:énergie|energy)[^\d]{0,28}(\d+(?:[,.]\d+)?)[^\d]{0,8}kcal/i) ?? find(/(\d+(?:[,.]\d+)?)[^\d]{0,4}kcal/i);
