@@ -1,6 +1,6 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { isValidGtin, ciqualCandidateScore, summarizeBenchmark, type BenchmarkResult, type SourceSnapshot, type NutrientSnapshot } from '../src/services/foodCatalogBenchmark';
+import { isValidGtin, ciqualCandidateScore, summarizeBenchmark, mineralCompleteness, invalidMineralValues, type BenchmarkResult, type SourceSnapshot, type NutrientSnapshot } from '../src/services/foodCatalogBenchmark';
 const root = process.cwd();
 const fixture = JSON.parse(await readFile(resolve(root,'tests/fixtures/france-barcode-benchmark-100.json'),'utf8'));
 const products = fixture.products as Array<{ean:string;name:string;category:string}>;
@@ -65,6 +65,13 @@ for(let i=0;i<products.length;i++){
  await pause(1100);
 }
 const summary=summarizeBenchmark(results);
+const exactFound=results.flatMap(r=>[r.openfoodfacts,r.usda]).filter(source=>source.status==='found');
+const ciqualMatched=results.filter(r=>(r.ciqualCandidate?.score??0)>=0.35&&r.ciqualCandidate?.nutrients);
+const mineralRecords=[...exactFound.map(source=>source.nutrients),...ciqualMatched.map(r=>r.ciqualCandidate?.nutrients)];
+const recordsWithMinerals=mineralRecords.filter(n=>mineralCompleteness(n)>0).length;
+const averageMinerals=mineralRecords.length?mineralRecords.reduce((sum,n)=>sum+mineralCompleteness(n),0)/mineralRecords.length:0;
+const invalidValues=mineralRecords.flatMap(n=>invalidMineralValues(n));
+const invalidValueCount=invalidValues.length;
 const now=new Date();const stamp=now.toISOString().replace(/[:.]/g,'-');const outDir=resolve(root,'artifacts');await mkdir(outDir,{recursive:true});
 const jsonPath=resolve(outDir,`catalog-benchmark-${stamp}.json`);const mdPath=resolve(outDir,`catalog-benchmark-${stamp}.md`);
 const pct=(n:number)=>`${(n*100).toFixed(1)}%`;
@@ -86,6 +93,9 @@ const markdown=[
 `| Produit avec énergie renseignée dans au moins une source | ${summary.withEnergy}/100 (${pct(summary.withEnergyRate)}) |`,
 `| Candidats CIQUAL génériques à vérifier manuellement | ${summary.ciqualGenericCandidates} |`,
 `| Moyenne de nutriments renseignés par fiche trouvée (sur 7) | ${summary.averageNutrientsPerFoundRecord.toFixed(2)} |`,
+`| Fiches avec au moins un minéral | ${recordsWithMinerals}/${mineralRecords.length} |`,
+`| Moyenne de minéraux renseignés par fiche (sur 11) | ${averageMinerals.toFixed(2)} |`,
+`| Valeurs minérales hors bornes de plausibilité | ${invalidValueCount} |`,
 '',
 '## Couverture minérale par catalogue',
 '',
@@ -93,7 +103,7 @@ const markdown=[
 '',
 '| Minéral | OFF /100 fiches exactes | USDA /100 fiches exactes | Candidat CIQUAL /100 |',
 '|---|---:|---:|---:|',
-...([['calcium','Calcium'],['magnesium','Magnésium'],['potassium','Potassium'],['sodium','Sodium'],['phosphorus','Phosphore'],['iron','Fer'],['zinc','Zinc'],['copper','Cuivre'],['manganese','Manganèse'],['iodine','Iode'],['selenium','Sélénium']] as const).map(([key,label]) => { const count=(source:keyof BenchmarkResult)=>results.filter(r=>r[source].status==='found'&&typeof (r[source].nutrients as any)?.[key]==='number').length; const ciqual=results.filter(r=>r.ciqualCandidate&&(r.ciqualCandidate.score??0)>=0.35&&typeof (r.ciqualCandidate.nutrients as any)?.[key]==='number').length; return `| ${label} | ${count('openfoodfacts')} | ${count('usda')} | ${ciqual} |`; }),
+...([['calcium','Calcium'],['magnesium','Magnésium'],['potassium','Potassium'],['sodium','Sodium'],['phosphorus','Phosphore'],['iron','Fer'],['zinc','Zinc'],['copper','Cuivre'],['manganese','Manganèse'],['iodine','Iode'],['selenium','Sélénium']] as const).map(([key,label]) => { const count=(source:'openfoodfacts'|'usda')=>results.filter(r=>r[source].status==='found'&&typeof (r[source].nutrients as any)?.[key]==='number').length; const ciqual=results.filter(r=>r.ciqualCandidate&&(r.ciqualCandidate.score??0)>=0.35&&typeof (r.ciqualCandidate.nutrients as any)?.[key]==='number').length; return `| ${label} | ${count('openfoodfacts')} | ${count('usda')} | ${ciqual} |`; }),
 '',
 '## Interprétation',
 '',
