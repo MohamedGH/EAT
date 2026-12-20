@@ -1,6 +1,13 @@
 name: Food catalogue benchmark
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/benchmark-food-catalog.yml'
+      - 'scripts/benchmark-food-catalog.ts'
+      - 'src/services/foodCatalogBenchmark.ts'
+      - 'tests/fixtures/france-barcode-benchmark-100.json'
 permissions:
   contents: read
 concurrency:
