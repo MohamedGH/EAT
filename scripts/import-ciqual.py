@@ -96,6 +96,17 @@ def import_dataverse():
         "sucres_g_100g": [r"sucres.*g 100 g"],
         "fibres_g_100g": [r"fibres.*g 100 g"],
         "sel_g_100g": [r"sel.*g 100 g"],
+        "calcium_mg_100g": [r"calcium.*100 g"],
+        "magnesium_mg_100g": [r"magnesium.*100 g"],
+        "potassium_mg_100g": [r"potassium.*100 g"],
+        "sodium_mg_100g": [r"sodium.*100 g"],
+        "phosphorus_mg_100g": [r"phosphore.*100 g"],
+        "fer_mg_100g": [r"fer.*100 g"],
+        "zinc_mg_100g": [r"zinc.*100 g"],
+        "cuivre_mg_100g": [r"cuivre.*100 g"],
+        "manganese_mg_100g": [r"manganese.*100 g"],
+        "iode_µg_100g": [r"iode.*100 g"],
+        "selenium_µg_100g": [r"selenium.*100 g"],
     }
     columns = {key: next((i for i, name in enumerate(header) if any(re.search(p, normalize(name)) for p in pats)), None) for key, pats in patterns.items()}
     if columns["energie_kcal_100g"] is None or columns["proteines_g_100g"] is None:
@@ -189,7 +200,7 @@ def import_zenodo_xml():
                 component_targets[code] = target
 
         for item in foods.values():
-            for field in ["energie_kcal_100g", "proteines_g_100g", "glucides_g_100g", "lipides_g_100g", "sucres_g_100g", "fibres_g_100g", "sel_g_100g"]:
+            for field in ["energie_kcal_100g", "proteines_g_100g", "glucides_g_100g", "lipides_g_100g", "sucres_g_100g", "fibres_g_100g", "sel_g_100g", "calcium_mg_100g", "magnesium_mg_100g", "potassium_mg_100g", "sodium_mg_100g", "phosphorus_mg_100g", "fer_mg_100g", "zinc_mg_100g", "cuivre_mg_100g", "manganese_mg_100g", "iode_µg_100g", "selenium_µg_100g"]:
                 item[field] = None
 
         for fields in xml_records(paths["compo_2025_11_03.xml"]):
