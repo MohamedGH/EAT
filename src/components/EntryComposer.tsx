@@ -28,6 +28,8 @@ interface EntryComposerProps {
   prefillWeightMode?: WeightMode;
   prefillManualWeight?: number;
   prefillMealMoment?: MealMoment;
+  prefillMealId?: string | null;
+  prefillCategory?: IntakeCategory;
   returnFocusTarget?: HTMLElement | null;
   onSubmit: (payload: NewEntryPayload, editingId?: string) => Promise<string | null>;
 }
@@ -49,10 +51,13 @@ export function EntryComposer({
   prefillWeightMode = 'auto',
   prefillManualWeight = 100,
   prefillMealMoment = getDefaultMealMomentForHour(new Date().getHours()),
+  prefillMealId = null,
+  prefillCategory = 'food',
   returnFocusTarget,
   onSubmit,
 }: EntryComposerProps) {
-  const [category, setCategory] = useState<IntakeCategory>('food');
+  const [category, setCategory] = useState<IntakeCategory>(prefillCategory);
+  const [mealId, setMealId] = useState<string | undefined>(prefillMealId ?? undefined);
   const [name, setName] = useState('');
   const [mealMoment, setMealMoment] = useState<MealMoment>(() => getDefaultMealMomentForHour(new Date().getHours()));
   const [dateKey, setDateKey] = useState(defaultDateKey);
@@ -77,6 +82,7 @@ export function EntryComposer({
   useEffect(() => {
     if (editingEntry) {
       setCategory(editingEntry.category);
+      setMealId(editingEntry.mealId);
       setName(editingEntry.name);
       setMealMoment(editingEntry.mealMoment);
       setDateKey(editingEntry.dateKey);
@@ -99,17 +105,21 @@ export function EntryComposer({
         setManualWeight(String(prefillManualWeight));
       }
       setMealMoment(prefillMealMoment);
+      setMealId(prefillMealId ?? undefined);
+      setCategory(prefillCategory);
       setDateKey(defaultDateKey);
       setTimeStr(getCurrentTimeStr());
       setErrorMsg(null);
       return;
     }
 
+    setMealId(prefillMealId ?? undefined);
+    setCategory(prefillCategory);
     setDateKey(defaultDateKey);
     setTimeStr(getCurrentTimeStr());
     setQuantity('1');
     setMealMoment(getDefaultMealMomentForHour(new Date().getHours()));
-  }, [editingEntry, prefillItem, prefillQuantity, prefillWeightMode, prefillManualWeight, prefillMealMoment, defaultDateKey]);
+  }, [editingEntry, prefillItem, prefillQuantity, prefillWeightMode, prefillManualWeight, prefillMealMoment, prefillMealId, prefillCategory, defaultDateKey]);
 
   useLayoutEffect(() => {
     if (mode !== 'modal' || !isOpen) return;
@@ -248,6 +258,7 @@ export function EntryComposer({
     setSubmitting(true);
     const payload: NewEntryPayload = {
       name: name.trim(),
+      ...(mealId ? { mealId } : {}),
       category,
       mealMoment,
       dateKey,
