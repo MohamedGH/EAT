@@ -317,6 +317,10 @@ export function getQuickAddSuggestions(
       unitLabel: latest.unitLabel,
       defaultWeightPerUnit: latest.unitWeight,
       kcalPer100: latest.kcalPer100,
+      ...(latest.micronutrientsPer100 ? { micronutrientsPer100: latest.micronutrientsPer100 } : {}),
+      ...(latest.nutritionSource ? { nutritionSource: latest.nutritionSource } : {}),
+      ...(latest.nutritionSourceReference ? { nutritionSourceReference: latest.nutritionSourceReference } : {}),
+      ...(latest.nutritionRetrievedAt ? { nutritionRetrievedAt: latest.nutritionRetrievedAt } : {}),
     };
     return {
       ...latestItem,
