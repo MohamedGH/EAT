@@ -530,6 +530,8 @@ export function useNutritionStore() {
       const mealPath = `users/${user.uid}/meals/${id}`;
       const entriesPath = `users/${user.uid}/entries`;
       try {
+        const mealSnapshot = await getDoc(doc(db, mealPath));
+        if (!mealSnapshot.exists()) return 'Ce repas n’existe plus.';
         const linkedEntries = await getDocs(query(collection(db, entriesPath), where('mealId', '==', id)));
         const linkedDocs = linkedEntries.docs;
         for (let offset = 0; offset < linkedDocs.length; offset += 450) {
