@@ -50,6 +50,7 @@ export interface CatalogItem {
 
 export interface IntakeEntry {
   id: string;
+  mealId?: string;
   userId?: string;
   name: string;
   category: IntakeCategory;
@@ -63,6 +64,16 @@ export interface IntakeEntry {
   totalWeight: number; // g or ml
   kcalPer100: number;
   totalCalories: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MealRecord {
+  id: string;
+  name: string;
+  mealMoment: MealMoment;
+  dateKey: string;
+  timeStr: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
