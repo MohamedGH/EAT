@@ -14,7 +14,7 @@ test('barcode falls back to exact USDA GTIN and converts sodium to salt',async()
 });
 test('name search merges all three catalogues and labels CIQUAL provenance',async()=>{
  resetCiqualCacheForTests();const ciqualRows:CiqualRow[]=[{alim_code:'123',alim_nom_fr:'Pomme, crue',energie_kcal_100g:52}];
- const fetcher=async(input:RequestInfo|URL)=>String(input).includes('openfoodfacts.org')?response({products:[{code:'1',product_name:'Pomme emballée'}]}):response({foods:[{gtinUpc:'2',description:'Apple branded',foodNutrients:[{nutrientNumber:'1008',value:51}]}]});
+ const fetcher=async(input:RequestInfo|URL)=>String(input).includes('openfoodfacts.org')?response({products:[{code:'1',product_name:'Pomme emballée'}]}):response({foods:[{gtinUpc:'2',description:'Pomme branded',foodNutrients:[{nutrientNumber:'1008',value:51}]}]});
  const products=await searchFoodProducts('pomme',{fetcher,ciqualRows,now});
  assert.deepEqual(products.map(p=>p.nutritionSource),['openfoodfacts','usda','ciqual']);assert.equal(products[2].nutriments?.['energy-kcal_100g'],52);assert.equal(products[2].confidence,'official_reference');
 });
