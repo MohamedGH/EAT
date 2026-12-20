@@ -1,9 +1,11 @@
+import { MICRONUTRIENT_KEYS } from '../types/nutrition';
 import type {
   CatalogItem,
   DaySummary,
   IntakeCategory,
   IntakeEntry,
   MealMoment,
+  MicronutrientKey,
   PeriodDayStat,
   UserSettings,
   WeightMode,
