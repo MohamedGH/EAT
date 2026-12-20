@@ -201,7 +201,24 @@ service cloud.firestore {
             && isValidId(data.userId)
             && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
             && data.mealMoment in ['breakfast', 'lunch', 'snack', 'dinner']
-            && data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
+            && data.dateKey is string && data.dateKey.size() == 10
+            && data.timeStr is string && data.timeStr.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+            && data.createdAt is timestamp
+            && data.updatedAt is timestamp
+            && data.updatedAt == request.time;
+        }
+        allow get: if isValidId(userId) && isValidId(mealId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(mealId) && isOwner(userId)
+          && isValidMeal(incoming()) && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(mealId) && isOwner(userId)
+          && isValidMeal(incoming()) && incoming().id == existing().id
+          && incoming().userId == existing().userId && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mealMoment', 'dateKey', 'timeStr', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(mealId) && isOwner(userId);
+      }
+
+      match /suggestionFeedback/{feedbackId} {
         function isValidSuggestionFeedback(data) {
           return data.keys().hasAll(['id', 'userId', 'itemKey', 'itemName', 'category', 'mealMoment', 'referenceDateKey', 'predictionScore', 'predictionLevel', 'vote', 'createdAt', 'updatedAt'])
             && data.keys().hasOnly(['id', 'userId', 'itemKey', 'itemName', 'category', 'mealMoment', 'referenceDateKey', 'predictionScore', 'predictionLevel', 'vote', 'createdAt', 'updatedAt'])
