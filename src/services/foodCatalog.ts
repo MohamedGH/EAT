@@ -62,7 +62,7 @@ function fromOff(raw: Record<string, unknown>, now: () => Date): FoodCatalogProd
 function fromUsda(raw: Record<string, unknown>, now: () => Date): FoodCatalogProduct | null {
   const name = String(raw.description || '').trim(); if (!name) return null;
   const nutrients = Array.isArray(raw.foodNutrients) ? raw.foodNutrients as Array<Record<string, unknown>> : [];
-  const find = (id: string) => number(nutrients.find(n => String(n.nutrientNumber || n.number || '') === id)?.value);
+  const find = (id: string) => number(nutrients.find(n => String(n.nutrientId || n.nutrientNumber || n.number || '') === id)?.value);
   const mapped: FoodNutriments = {};
   const fields: Array<[string, string]> = [
     ['1008','energy-kcal_100g'],['1003','proteins_100g'],['1005','carbohydrates_100g'],
