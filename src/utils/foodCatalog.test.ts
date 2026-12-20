@@ -39,6 +39,28 @@ test('CIQUAL mineral fields are normalized for daily calculation',async()=>{
  assert.equal(n?.calcium_100g,145);assert.equal(n?.magnesium_100g,22);
  assert.equal(n?.iodine_100g,8);assert.equal(n?.selenium_100g,2);
 });
+test('name search ranks exact product and brand matches ahead of loose token matches',async()=>{
+ resetCiqualCacheForTests();
+ const fetcher=async(input:RequestInfo|URL)=>String(input).includes('openfoodfacts.org')
+  ?response({products:[
+   {code:'1',product_name:'Yaourt nature sucré',brands:'Marque A'},
+   {code:'2',product_name:'Yaourt nature',brands:'Danone',nutriments:{'energy-kcal_100g':60}},
+   {code:'3',product_name:'Dessert lacté à la vanille',brands:'Yaourt'},
+  ]})
+  :response({foods:[]});
+ const products=await searchFoodProducts('yaourt nature',{fetcher,ciqualRows:[],now});
+ assert.equal(products[0].code,'2');
+ assert.equal(products[1].code,'1');
+ assert.equal(products.some(product=>product.code==='3'),false);
+});
+test('name search ignores unrelated results and supports reordered multiword queries',async()=>{
+ resetCiqualCacheForTests();
+ const fetcher=async(input:RequestInfo|URL)=>String(input).includes('openfoodfacts.org')
+  ?response({products:[{code:'1',product_name:'Pomme rouge fraîche'},{code:'2',product_name:'Chocolat noir'}]})
+  :response({foods:[]});
+ const products=await searchFoodProducts('fraîche pomme',{fetcher,ciqualRows:[],now});
+ assert.deepEqual(products.map(product=>product.code),['1']);
+});
 test('source outage is tolerated and missing nutrients remain undefined',async()=>{
  resetCiqualCacheForTests();const products=await searchFoodProducts('pomme',{fetcher:async()=>{throw new Error('offline');},ciqualRows:[{alim_code:'1',alim_nom_fr:'Pomme',energie_kcal_100g:52}],now});
  assert.equal(products.length,1);assert.equal(products[0].nutriments?.proteins_100g,undefined);
