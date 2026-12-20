@@ -51,6 +51,7 @@ export function JournalTimeline({
   const foodCount = dayEntries.filter((entry) => entry.category === 'food').length;
   const drinkCount = dayEntries.length - foodCount;
   const totalCalories = dayEntries.reduce((sum, entry) => sum + entry.totalCalories, 0);
+  const macroTotals = (['proteins', 'carbohydrates', 'fat', 'saturatedFat', 'sugars', 'fiber', 'salt'] as const).map((key) => ({ key, amount: dayEntries.reduce((sum, entry) => sum + (typeof entry.macronutrientsPer100?.[key] === 'number' ? entry.macronutrientsPer100[key]! * entry.totalWeight / 100 : 0), 0), known: dayEntries.filter((entry) => typeof entry.macronutrientsPer100?.[key] === 'number').length }));
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -76,6 +77,9 @@ export function JournalTimeline({
           </div>
         </div>
 
+        {macroTotals.some((item) => item.known > 0) && <div className="mt-3 flex flex-wrap gap-2" aria-label="Totaux des macronutriments">
+          {macroTotals.filter((item) => item.known > 0).map((item) => <span key={item.key} className="rounded-full border border-[#e5eadf] bg-white px-2.5 py-1 text-[10px] text-[#536357]">{({ proteins: 'Protéines', carbohydrates: 'Glucides', fat: 'Lipides', saturatedFat: 'Saturés', sugars: 'Sucres', fiber: 'Fibres', salt: 'Sel' } as const)[item.key]} <strong>{item.amount.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} g</strong></span>)}
+        </div>}
         <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
