@@ -9,6 +9,15 @@ export const MICRONUTRIENT_KEYS = [
   'iron', 'zinc', 'copper', 'manganese', 'iodine', 'selenium',
 ] as const;
 export type MicronutrientKey = typeof MICRONUTRIENT_KEYS[number];
+export interface MacronutrientsPer100 {
+  proteins?: number;
+  carbohydrates?: number;
+  fat?: number;
+  saturatedFat?: number;
+  sugars?: number;
+  fiber?: number;
+  salt?: number;
+}
 /** Quantities per 100 g / 100 ml. Iodine and selenium are stored in µg; others in mg. */
 export type MicronutrientsPer100 = Partial<Record<MicronutrientKey, number>>;
 export interface MicronutrientDailyValue {
@@ -62,6 +71,7 @@ export interface CatalogItem {
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
   micronutrientsPer100?: MicronutrientsPer100;
+  macronutrientsPer100?: MacronutrientsPer100;
   isCustom?: boolean;
 }
 
@@ -85,6 +95,7 @@ export interface IntakeEntry {
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
   micronutrientsPer100?: MicronutrientsPer100;
+  macronutrientsPer100?: MacronutrientsPer100;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -141,6 +152,7 @@ export interface DaySummary {
   remainingCalories: number;
   byMoment: Record<MealMoment, { calories: number; count: number }>;
   micronutrients: Record<MicronutrientKey, MicronutrientDailyValue>;
+  macronutrients: Record<keyof MacronutrientsPer100, MicronutrientDailyValue>;
 }
 
 export interface PeriodDayStat {
