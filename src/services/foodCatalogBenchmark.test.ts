@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { invalidMineralValues, mineralCompleteness } from './foodCatalogBenchmark';
+import { summarizeDay } from '../utils/nutrition';
 
 test('mineral completeness counts only explicitly supplied numeric values', () => {
   assert.equal(mineralCompleteness({ calcium: 120, iron: 2, iodine: 18 }), 3);
@@ -29,4 +30,26 @@ test('100 food profiles preserve independent mineral values without treating mis
   assert.equal(profiles.filter(profile => mineralCompleteness(profile) > 0).length, 100);
   assert.equal(profiles.reduce((sum, profile) => sum + (profile.calcium ?? 0), 0), 9900);
   assert.equal(profiles.filter(profile => profile.iodine !== undefined).length, 75);
+});
+
+test('daily mineral aggregation matches an independent weighted calculation for 100 foods', () => {
+  const keys = ['calcium','magnesium','potassium','sodium','phosphorus','iron','zinc','copper','manganese','iodine','selenium'] as const;
+  const entries = Array.from({ length: 100 }, (_, index) => {
+    const weight = 50 + (index % 5) * 25;
+    const profile = Object.fromEntries(keys.map((key, nutrientIndex) => [key, (index + 1) * (nutrientIndex + 1) / 10]));
+    return {
+      id: 'food-' + index, name: 'Aliment courant ' + index, category: 'food' as const,
+      mealMoment: 'lunch' as const, dateKey: '2026-12-20', timeStr: '12:00',
+      quantity: 1, unitLabel: 'portion', unitWeight: weight, weightMode: 'manual' as const,
+      totalWeight: weight, kcalPer100: 100, totalCalories: weight,
+      micronutrientsPer100: profile,
+    };
+  });
+  const result = summarizeDay(entries, '2026-12-20');
+  for (const [nutrientIndex, key] of keys.entries()) {
+    const expected = entries.reduce((sum, entry, index) =>
+      sum + ((index + 1) * (nutrientIndex + 1) / 10) * entry.totalWeight / 100, 0);
+    assert.ok(Math.abs(result.micronutrients[key].amount - expected) < 1e-8, key + ' weighted total');
+    assert.equal(result.micronutrients[key].knownEntries, 100, key + ' coverage');
+  }
 });
