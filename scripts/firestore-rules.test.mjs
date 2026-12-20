@@ -88,6 +88,21 @@ function routineData(id, overrides = {}) {
   };
 }
 
+function mealData(id, overrides = {}) {
+  const serverTime = serverTimestamp();
+  return {
+    id,
+    userId: 'user_1',
+    name: 'Déjeuner',
+    mealMoment: 'lunch',
+    dateKey: '2026-12-20',
+    timeStr: '12:30',
+    createdAt: serverTime,
+    updatedAt: serverTime,
+    ...overrides,
+  };
+}
+
 function signedInDb(uid = 'user_1', emailVerified = true) {
   return testEnv.authenticatedContext(uid, { email_verified: emailVerified }).firestore();
 }
@@ -170,6 +185,37 @@ test('un horodatage client falsifié est refusé', async () => {
   );
 });
 
+
+test('un utilisateur vérifié peut créer un repas daté et lui rattacher des aliments', async () => {
+  const db = signedInDb();
+  const mealRef = doc(db, 'users/user_1/meals/meal_lunch');
+  await assertSucceeds(setDoc(mealRef, mealData('meal_lunch')));
+  const storedMeal = await assertSucceeds(getDoc(mealRef));
+  assert.equal(storedMeal.data().dateKey, '2026-12-20');
+
+  await assertSucceeds(setDoc(
+    doc(db, 'users/user_1/entries/entry_in_meal'),
+    entryData('entry_in_meal', { mealId: 'meal_lunch', dateKey: '2026-12-20', mealMoment: 'lunch' })
+  ));
+  await assertFails(setDoc(
+    doc(db, 'users/user_1/entries/entry_bad_meal'),
+    entryData('entry_bad_meal', { mealId: 'invalid meal id' })
+  ));
+});
+
+test('les repas restent privés et leur date est obligatoire', async () => {
+  const ownerDb = signedInDb();
+  await assertSucceeds(setDoc(
+    doc(ownerDb, 'users/user_1/meals/meal_private'),
+    mealData('meal_private')
+  ));
+  const otherDb = signedInDb('user_2');
+  await assertFails(getDoc(doc(otherDb, 'users/user_1/meals/meal_private')));
+  await assertFails(setDoc(
+    doc(ownerDb, 'users/user_1/meals/meal_without_date'),
+    mealData('meal_without_date', { dateKey: null })
+  ));
+});
 
 test('un utilisateur vérifié peut créer, modifier, lister et supprimer ses routines', async () => {
   const db = signedInDb();
