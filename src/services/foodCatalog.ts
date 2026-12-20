@@ -83,7 +83,13 @@ function fromCiqual(row: CiqualRow, now: () => Date): FoodCatalogProduct {
   const fields: Array<[keyof CiqualRow,string]> = [
     ['energie_kcal_100g','energy-kcal_100g'],['proteines_g_100g','proteins_100g'],
     ['glucides_g_100g','carbohydrates_100g'],['lipides_g_100g','fat_100g'],
-    ['sucres_g_100g','sugars_100g'],['fibres_g_100g','fiber_100g'],['sel_g_100g','salt_100g']];
+    ['sucres_g_100g','sugars_100g'],['fibres_g_100g','fiber_100g'],['sel_g_100g','salt_100g'],
+    ['calcium_mg_100g','calcium_100g'],['magnesium_mg_100g','magnesium_100g'],
+    ['potassium_mg_100g','potassium_100g'],['sodium_mg_100g','sodium_100g'],
+    ['phosphorus_mg_100g','phosphorus_100g'],['fer_mg_100g','iron_100g'],
+    ['zinc_mg_100g','zinc_100g'],['cuivre_mg_100g','copper_100g'],
+    ['manganese_mg_100g','manganese_100g'],['iode_µg_100g','iodine_100g'],
+    ['selenium_µg_100g','selenium_100g']];
   for(const [from,to] of fields){const value=number(row[from]);if(value!==undefined)nutriments[to]=value;}
   return provenance({code:row.alim_code,product_name:row.alim_nom_fr,product_name_fr:row.alim_nom_fr,nutriments,categories_tags:[]},'ciqual',now);
 }
