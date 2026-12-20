@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findFoodByBarcode, searchFoodProducts, resetCiqualCacheForTests, type CiqualRow } from './foodCatalog';
+import { findFoodByBarcode, searchFoodProducts, resetCiqualCacheForTests, type CiqualRow } from '../services/foodCatalog';
 const response=(data:unknown)=>new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});
 const now=()=>new Date('2026-12-20T10:00:00.000Z');
 test('barcode uses OFF first and attaches source and timestamp',async()=>{

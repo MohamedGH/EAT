@@ -1,4 +1,4 @@
-export type FoodSource = 'openfoodfacts' | 'ciqual' | 'usda' | 'manual_label';
+export type FoodSource = 'openfoodfacts' | 'ciqual' | 'usda';
 export type FoodNutriments = Record<string, number | string | undefined>;
 export interface FoodCatalogProduct {
   code?: string; product_name?: string; product_name_fr?: string; brands?: string; quantity?: string;
@@ -33,8 +33,8 @@ async function json<T>(url: string, fetcher: Fetcher): Promise<T | null> {
 function stamp(now: () => Date) { return now().toISOString(); }
 function provenance<T extends object>(data: T, source: FoodSource, now: () => Date): T & Pick<FoodCatalogProduct, 'nutritionSource'|'retrievedAt'|'sourceReference'|'confidence'> {
   return { ...data, nutritionSource: source, retrievedAt: stamp(now),
-    sourceReference: source === 'ciqual' ? CIQUAL_REFERENCE : source === 'usda' ? USDA_REFERENCE : source === 'manual_label' ? 'Étiquette photographiée et lue localement par OCR' : 'https://world.openfoodfacts.org/',
-    confidence: source === 'ciqual' ? 'official_reference' : source === 'usda' || source === 'manual_label' ? 'label' : 'community' };
+    sourceReference: source === 'ciqual' ? CIQUAL_REFERENCE : source === 'usda' ? USDA_REFERENCE : 'https://world.openfoodfacts.org/',
+    confidence: source === 'ciqual' ? 'official_reference' : source === 'usda' ? 'label' : 'community' };
 }
 function fromOff(raw: Record<string, unknown>, now: () => Date): FoodCatalogProduct | null {
   const name = String(raw.product_name_fr || raw.product_name || '').trim(); if (!name) return null;
