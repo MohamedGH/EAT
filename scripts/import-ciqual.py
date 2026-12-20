@@ -126,9 +126,12 @@ def xml_records(path):
             key = xml_local_name(child.tag)
             if child.text and child.text.strip():
                 fields[key] = child.text.strip()
-        if fields:
+        is_food = "alim_code" in fields and "alim_nom_fr" in fields
+        is_component = "const_code" in fields and ("const_nom_fr" in fields or "const_nom_eng" in fields)
+        is_composition = "alim_code" in fields and "const_code" in fields and "teneur" in fields
+        if is_food or is_component or is_composition:
             yield fields
-        element.clear()
+            element.clear()
 
 def import_zenodo_xml():
     metadata = get_json(ZENODO_RECORD)
