@@ -501,6 +501,104 @@ export function useNutritionStore() {
     [user, reportFirestoreError]
   );
 
+  const updateMeal = useCallback(
+    async (id: string, draft: Omit<MealRecord, 'id'>): Promise<string | null> => {
+      setActionError(null);
+      const name = draft.name.trim().slice(0, 80);
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return 'Identifiant de repas invalide.';
+      if (!name) return 'Donnez un nom à ce repas.';
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(draft.dateKey)) return 'La date du repas est invalide.';
+      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(draft.timeStr)) return 'L’heure du repas est invalide.';
+      if (!['breakfast', 'lunch', 'snack', 'dinner'].includes(draft.mealMoment)) return 'Choisissez un moment de repas valide.';
+      const normalized = { ...draft, name };
+
+      if (!user) {
+        setMeals((previous) => previous.map((meal) => meal.id === id ? { ...meal, ...normalized } : meal));
+        setEntries((previous) => {
+          const next = previous.map((entry) => entry.mealId === id
+            ? { ...entry, dateKey: draft.dateKey, timeStr: draft.timeStr, mealMoment: draft.mealMoment }
+            : entry);
+          writeLocalJson(STORAGE_ENTRIES_KEY, next);
+          return next;
+        });
+        setOlderEntries((previous) => previous.map((entry) => entry.mealId === id
+          ? { ...entry, dateKey: draft.dateKey, timeStr: draft.timeStr, mealMoment: draft.mealMoment }
+          : entry));
+        return null;
+      }
+
+      const mealPath = `users/${user.uid}/meals/${id}`;
+      const entriesPath = `users/${user.uid}/entries`;
+      try {
+        const linkedEntries = await getDocs(query(collection(db, entriesPath), where('mealId', '==', id)));
+        const linkedDocs = linkedEntries.docs;
+        for (let offset = 0; offset < linkedDocs.length; offset += 450) {
+          const batch = writeBatch(db);
+          for (const entryDoc of linkedDocs.slice(offset, offset + 450)) {
+            batch.update(entryDoc.ref, {
+              dateKey: draft.dateKey,
+              timeStr: draft.timeStr,
+              mealMoment: draft.mealMoment,
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+        }
+        await updateDoc(doc(db, mealPath), {
+          ...normalized,
+          updatedAt: serverTimestamp(),
+        });
+        const linkedIds = new Set(linkedDocs.map((item) => item.id));
+        const syncEntries = (items: IntakeEntry[]) => items.map((entry) => linkedIds.has(entry.id)
+          ? { ...entry, dateKey: draft.dateKey, timeStr: draft.timeStr, mealMoment: draft.mealMoment }
+          : entry);
+        setEntries(syncEntries);
+        setOlderEntries(syncEntries);
+        return null;
+      } catch (error) {
+        return reportFirestoreError(error, OperationType.UPDATE, mealPath);
+      }
+    },
+    [user, reportFirestoreError]
+  );
+
+  const deleteMeal = useCallback(
+    async (id: string): Promise<string | null> => {
+      setActionError(null);
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return 'Identifiant de repas invalide.';
+      if (!user) {
+        setMeals((previous) => previous.filter((meal) => meal.id !== id));
+        setEntries((previous) => {
+          const next = previous.filter((entry) => entry.mealId !== id);
+          writeLocalJson(STORAGE_ENTRIES_KEY, next);
+          return next;
+        });
+        setOlderEntries((previous) => previous.filter((entry) => entry.mealId !== id));
+        return null;
+      }
+
+      const mealPath = `users/${user.uid}/meals/${id}`;
+      const entriesPath = `users/${user.uid}/entries`;
+      try {
+        const linkedEntries = await getDocs(query(collection(db, entriesPath), where('mealId', '==', id)));
+        const linkedDocs = linkedEntries.docs;
+        for (let offset = 0; offset < linkedDocs.length; offset += 450) {
+          const batch = writeBatch(db);
+          for (const entryDoc of linkedDocs.slice(offset, offset + 450)) batch.delete(entryDoc.ref);
+          await batch.commit();
+        }
+        await deleteDoc(doc(db, mealPath));
+        const linkedIds = new Set(linkedDocs.map((item) => item.id));
+        setEntries((previous) => previous.filter((entry) => !linkedIds.has(entry.id)));
+        setOlderEntries((previous) => previous.filter((entry) => !linkedIds.has(entry.id)));
+        return null;
+      } catch (error) {
+        return reportFirestoreError(error, OperationType.DELETE, mealPath);
+      }
+    },
+    [user, reportFirestoreError]
+  );
+
   const addEntry = useCallback(
     async (payload: NewEntryPayload): Promise<string | null> => {
       setActionError(null);
@@ -1066,6 +1164,8 @@ export function useNutritionStore() {
     addEntries,
     meals,
     createMeal,
+    updateMeal,
+    deleteMeal,
     personalMealRoutines,
     savePersonalMealRoutine,
     deletePersonalMealRoutine,
