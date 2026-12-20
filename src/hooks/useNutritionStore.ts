@@ -532,8 +532,8 @@ export function useNutritionStore() {
       try {
         const mealSnapshot = await getDoc(doc(db, mealPath));
         if (!mealSnapshot.exists()) return 'Ce repas n’existe plus.';
-        const linkedEntries = await getDocs(query(collection(db, entriesPath), where('mealId', '==', id)));
-        const linkedDocs = linkedEntries.docs;
+        const userEntries = await getDocs(query(collection(db, entriesPath), where('userId', '==', user.uid)));
+        const linkedDocs = userEntries.docs.filter((entryDoc) => entryDoc.data().mealId === id);
         for (let offset = 0; offset < linkedDocs.length; offset += 450) {
           const batch = writeBatch(db);
           for (const entryDoc of linkedDocs.slice(offset, offset + 450)) {
@@ -582,8 +582,8 @@ export function useNutritionStore() {
       const mealPath = `users/${user.uid}/meals/${id}`;
       const entriesPath = `users/${user.uid}/entries`;
       try {
-        const linkedEntries = await getDocs(query(collection(db, entriesPath), where('mealId', '==', id)));
-        const linkedDocs = linkedEntries.docs;
+        const userEntries = await getDocs(query(collection(db, entriesPath), where('userId', '==', user.uid)));
+        const linkedDocs = userEntries.docs.filter((entryDoc) => entryDoc.data().mealId === id);
         for (let offset = 0; offset < linkedDocs.length; offset += 450) {
           const batch = writeBatch(db);
           for (const entryDoc of linkedDocs.slice(offset, offset + 450)) batch.delete(entryDoc.ref);
