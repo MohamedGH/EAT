@@ -19,7 +19,8 @@ export interface CiqualRow {
   selenium_µg_100g?: number | null;
 }
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-interface Options { fetcher?: Fetcher; ciqualRows?: CiqualRow[]; now?: () => Date; }
+export interface CatalogDiagnostic { stage: string; message: string; level?: 'info' | 'success' | 'warning' | 'error'; details?: string; }
+interface Options { fetcher?: Fetcher; ciqualRows?: CiqualRow[]; now?: () => Date; onDiagnostic?: (event: CatalogDiagnostic) => void; }
 const OFF_FIELDS = 'code,product_name,product_name_fr,brands,quantity,image_url,nutriments,ingredients_text,allergens,allergens_tags,nutriscore_grade,nova_group,categories_tags';
 const USDA_KEY = 'DEMO_KEY';
 const CIQUAL_REFERENCE = 'Anses. 2025. Table de composition nutritionnelle des aliments Ciqual 2025. https://doi.org/10.57745/RDMHWY';
@@ -32,9 +33,20 @@ const number = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR').replace(/[^a-z0-9]+/g, ' ').trim();
-async function json<T>(url: string, fetcher: Fetcher): Promise<T | null> {
-  try { const response = await fetcher(url, { headers: { Accept: 'application/json' } }); return response.ok ? await response.json() as T : null; }
-  catch { return null; }
+export function isValidGtin(value: string): boolean {
+  if (![8,12,13,14].includes(value.length)) return false;
+  const digits=value.split('').map(Number); const check=digits.pop()!;
+  const sum=digits.reverse().reduce((total,digit,index)=>total+digit*(index%2===0?3:1),0);
+  return (10-(sum%10))%10===check;
+}
+export function extractGtinFromText(text: string): string | null {
+  for(const line of text.split(/\r?\n/)){const candidates=line.match(/(?:[0-9OIl][\s-]*){8,18}/gi)||[];for(const candidate of candidates){const digits=candidate.toUpperCase().replace(/[O]/g,'0').replace(/[IL]/g,'1').replace(/\D/g,'');for(const length of [14,13,12,8])for(let start=0;start+length<=digits.length;start++){const code=digits.slice(start,start+length);if(isValidGtin(code))return code;}}}return null;
+}
+async function json<T>(url: string, fetcher: Fetcher, diagnostic?: Options['onDiagnostic']): Promise<T | null> {
+  const endpoint=(()=>{try{const base=typeof window==='undefined'?'http://localhost':window.location.origin;const parsed=new URL(url,base);return `${parsed.hostname}${parsed.pathname}`;}catch{return url.split('?')[0];}})();
+  const started=Date.now();diagnostic?.({stage:'network',message:`Requête vers ${endpoint}`,level:'info'});
+  try{const response=await fetcher(url,{headers:{Accept:'application/json'}});diagnostic?.({stage:'network',message:`Réponse ${endpoint} : HTTP ${response.status}`,level:response.ok?'success':'warning',details:`Durée : ${Date.now()-started} ms`});if(!response.ok)return null;const data=await response.json() as T;diagnostic?.({stage:'network',message:`Données reçues de ${endpoint}`,level:'success'});return data;}
+  catch(error){diagnostic?.({stage:'network',message:`Échec de ${endpoint}`,level:'error',details:error instanceof Error?error.message:String(error)});return null;}
 }
 function stamp(now: () => Date) { return now().toISOString(); }
 function provenance<T extends object>(data: T, source: FoodSource, now: () => Date): T & Pick<FoodCatalogProduct, 'nutritionSource'|'retrievedAt'|'sourceReference'|'confidence'> {
@@ -93,22 +105,23 @@ function fromCiqual(row: CiqualRow, now: () => Date): FoodCatalogProduct {
   for(const [from,to] of fields){const value=number(row[from]);if(value!==undefined)nutriments[to]=value;}
   return provenance({code:row.alim_code,product_name:row.alim_nom_fr,product_name_fr:row.alim_nom_fr,nutriments,categories_tags:[]},'ciqual',now);
 }
-async function loadCiqual(fetcher: Fetcher, supplied?: CiqualRow[]): Promise<CiqualRow[]> {
-  if(supplied)return supplied; if(ciqualCache)return ciqualCache;
-  const data=await json<{products?:CiqualRow[]}|CiqualRow[]>('/data/ciqual-2025.json',fetcher);
-  ciqualCache=Array.isArray(data)?data:(data?.products||[]); return ciqualCache;
+async function loadCiqual(fetcher: Fetcher, supplied?: CiqualRow[], diagnostic?: Options['onDiagnostic']): Promise<CiqualRow[]> {
+  if(supplied){diagnostic?.({stage:'ciqual',message:`CIQUAL fourni : ${supplied.length} lignes`,level:'success'});return supplied;}
+  if(ciqualCache){diagnostic?.({stage:'ciqual',message:`CIQUAL depuis le cache : ${ciqualCache.length} lignes`,level:'success'});return ciqualCache;}
+  const data=await json<{products?:CiqualRow[]}|CiqualRow[]>('/data/ciqual-2025.json',fetcher,diagnostic);ciqualCache=Array.isArray(data)?data:(data?.products||[]);diagnostic?.({stage:'ciqual',message:`CIQUAL chargé : ${ciqualCache.length} lignes`,level:ciqualCache.length?'success':'warning'});return ciqualCache;
 }
 export async function findFoodByBarcode(code: string, options: Options = {}): Promise<FoodCatalogProduct> {
   const clean=code.replace(/\D/g,''); if(![8,12,13,14].includes(clean.length))throw new Error('Code-barres invalide.');
   const fetcher=options.fetcher||defaultFetch, now=options.now||(()=>new Date());
+  options.onDiagnostic?.({stage:'barcode',message:`Recherche du GTIN ${clean} dans Open Food Facts et USDA`,level:'info'});
   const offUrl=`https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(clean)}.json?fields=${OFF_FIELDS}`;
   const usdaUrl=`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(clean)}&dataType=Branded&pageSize=10&api_key=${USDA_KEY}`;
   const [off,usda]=await Promise.all([
-    json<{status?:number|string;product?:Record<string,unknown>}>(offUrl,fetcher),
-    json<{foods?:Array<Record<string,unknown>>}>(usdaUrl,fetcher)]);
-  if(off?.product&&(off.status===1||off.status==='success'||off.status==='success_with_errors')){const found=fromOff(off.product,now);if(found)return found;}
+    json<{status?:number|string;product?:Record<string,unknown>}>(offUrl,fetcher,options.onDiagnostic),
+    json<{foods?:Array<Record<string,unknown>>}>(usdaUrl,fetcher,options.onDiagnostic)]);
+  if(off?.product&&(off.status===1||off.status==='success'||off.status==='success_with_errors')){const found=fromOff(off.product,now);if(found){options.onDiagnostic?.({stage:'barcode',message:'Produit trouvé dans Open Food Facts',level:'success'});return found;}}
   const exact=(usda?.foods||[]).find(food=>String(food.gtinUpc||'').replace(/\D/g,'')===clean);
-  const found=exact?fromUsda(exact,now):null;if(found)return found;
+  const found=exact?fromUsda(exact,now):null;if(found){options.onDiagnostic?.({stage:'barcode',message:'Produit trouvé dans USDA par GTIN exact',level:'success'});return found;}options.onDiagnostic?.({stage:'barcode',message:'Aucun produit trouvé avec ce code-barres',level:'warning'});
   throw new Error('Produit introuvable dans Open Food Facts et USDA. Essayez la recherche par nom ou la photo de l’emballage.');
 }
 export async function searchFoodProducts(query: string, options: Options = {}): Promise<FoodCatalogProduct[]> {
@@ -117,9 +130,10 @@ export async function searchFoodProducts(query: string, options: Options = {}): 
   const offParams=new URLSearchParams({search_terms:term,fields:OFF_FIELDS,page_size:'8',json:'1'});
   const usdaParams=new URLSearchParams({query:term,dataType:'Branded,Foundation,SR Legacy',pageSize:'8',api_key:USDA_KEY});
   const [off,usda,ciqual]=await Promise.all([
-    json<{products?:Array<Record<string,unknown>>}>(`https://world.openfoodfacts.org/cgi/search.pl?${offParams}`,fetcher),
-    json<{foods?:Array<Record<string,unknown>>}>(`https://api.nal.usda.gov/fdc/v1/foods/search?${usdaParams}`,fetcher),
-    loadCiqual(fetcher,options.ciqualRows)]);
+    json<{products?:Array<Record<string,unknown>>}>(`https://world.openfoodfacts.org/cgi/search.pl?${offParams}`,fetcher,options.onDiagnostic),
+    json<{foods?:Array<Record<string,unknown>>}>(`https://api.nal.usda.gov/fdc/v1/foods/search?${usdaParams}`,fetcher,options.onDiagnostic),
+    loadCiqual(fetcher,options.ciqualRows,options.onDiagnostic)]);
+  options.onDiagnostic?.({stage:'catalog',message:`Réponses brutes : Open Food Facts ${off?.products?.length||0}, USDA ${usda?.foods?.length||0}`,level:'info'});
   const results:FoodCatalogProduct[]=[];
   for(const raw of off?.products||[]){const item=fromOff(raw,now);if(item)results.push(item);}
   for(const raw of usda?.foods||[]){const item=fromUsda(raw,now);if(item)results.push(item);}
@@ -154,12 +168,14 @@ export async function searchFoodProducts(query: string, options: Options = {}): 
   })()})).filter(match=>match.points>=35).sort((a,b)=>b.points-a.points).slice(0,8);
   results.push(...ciqualMatches.map(({row})=>fromCiqual(row,now)));
   const seen=new Set<string>();
-  return results
+  const ranked=results
     .map((item,index)=>({item,index,points:score(item)}))
     .filter(result=>result.points>=35)
     .sort((a,b)=>b.points-a.points||a.index-b.index)
     .filter(({item})=>{const key=item.code?`ean:${item.code.replace(/^0+(?=\d)/,'')}`:`${normalize(item.product_name||'')}|${item.nutritionSource}`;if(seen.has(key))return false;seen.add(key);return true;})
     .slice(0,20)
     .map(({item})=>item);
+  options.onDiagnostic?.({stage:'catalog',message:`Classement final : ${ranked.length} résultat(s)`,level:ranked.length?'success':'warning',details:ranked.slice(0,5).map(item=>`${item.product_name_fr||item.product_name} · ${item.nutritionSource}`).join('\n')});
+  return ranked;
 }
 export function resetCiqualCacheForTests(){ciqualCache=null;}
