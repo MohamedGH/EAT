@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, ImagePlus, LoaderCircle, Search, ScanLine, X } from 'lucide-react';
 import type { CatalogItem } from '../types/nutrition';
-import { findFoodByBarcode, searchFoodProducts, type FoodCatalogProduct } from '../services/foodCatalog';
+import { extractGtinFromText, isValidGtin, findFoodByBarcode, searchFoodProducts, type CatalogDiagnostic, type FoodCatalogProduct } from '../services/foodCatalog';
 
 type Nutriments = Record<string, number | string | undefined>;
 type FoodProduct = FoodCatalogProduct;
@@ -87,11 +87,11 @@ function readNutriValue(values: Nutriments | undefined, key: string): string {
   const value = nutrient(values, key);
   return value === undefined ? 'Non renseigné' : `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} g`;
 }
-async function lookupBarcode(code: string): Promise<FoodProduct> {
-  return findFoodByBarcode(code);
+async function lookupBarcode(code: string, onDiagnostic?: (event: CatalogDiagnostic) => void): Promise<FoodProduct> {
+  return findFoodByBarcode(code, { onDiagnostic });
 }
-async function searchProducts(query: string): Promise<FoodProduct[]> {
-  return searchFoodProducts(query);
+async function searchProducts(query: string, onDiagnostic?: (event: CatalogDiagnostic) => void): Promise<FoodProduct[]> {
+  return searchFoodProducts(query, { onDiagnostic });
 }
 function extractBarcode(value: string): string {
   return value.replace(/\D/g, '');
@@ -145,6 +145,10 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [recognizedText, setRecognizedText] = useState('');
   const [ocrAvailable, setOcrAvailable] = useState<boolean | null>(null);
+  const [diagnostics, setDiagnostics] = useState<Array<CatalogDiagnostic & { id: number; time: string }>>([]);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const diagnosticId = useRef(0);
+  const trace = (stage: string, message: string, level: CatalogDiagnostic['level']='info', details?: string) => {const event={stage,message,level,details,id:++diagnosticId.current,time:new Date().toLocaleTimeString('fr-FR')};setDiagnostics(previous=>[...previous,event].slice(-100));if(level==='error')console.error('[EAT scanner]',event);else console.info('[EAT scanner]',event);};
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -174,11 +178,12 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
       setError('Le code doit contenir 8, 12, 13 ou 14 chiffres (EAN/UPC/GTIN).');
       return;
     }
+    trace('barcode',`Code saisi/extrait : ${code} (${code.length} chiffres)`,'info');if(!isValidGtin(code))trace('barcode','Clé de contrôle GTIN invalide : code potentiellement mal lu. Recherche tout de même lancée.','warning');
     setBusy(true); setError(null); setSelected(null); setProducts([]);
     try {
-      const product = await lookupBarcode(code);
+      const product = await lookupBarcode(code,event=>trace(event.stage,event.message,event.level,event.details));
       setSelected(product);
-      setBarcode(code);
+      setBarcode(code);trace('barcode',`Produit identifié : ${product.product_name_fr||product.product_name||'sans nom'} (${product.nutritionSource})`,'success');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Recherche impossible.');
     } finally { setBusy(false); }
@@ -186,18 +191,15 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
 
   const searchByName = async (value = query) => {
     if (!value.trim()) { setError('Saisissez un nom de produit ou une marque.'); return; }
-    setBusy(true); setError(null); setSelected(null); setProducts([]);
-    try {
-      const matches = await searchProducts(value.trim());
-      if (!matches.length) setError('Aucun produit correspondant. Essayez le nom exact, la marque ou le code-barres.');
-      setProducts(matches);
+    trace('search',`Recherche textuelle : « ${value.trim()} »`,'info');setBusy(true);setError(null);setSelected(null);setProducts([]);
+    try {const matches=await searchProducts(value.trim(),event=>trace(event.stage,event.message,event.level,event.details));trace('search',`${matches.length} produit(s) retenu(s) après classement`,matches.length?'success':'warning');if(!matches.length)setError('Aucun produit correspondant. Consultez le diagnostic pour voir les réponses des catalogues.');setProducts(matches);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Recherche impossible.');
     } finally { setBusy(false); }
   };
 
   const startCamera = async () => {
-    setError(null); setCameraUnavailable(false);
+    setError(null); setCameraUnavailable(false);trace('camera','Demande d’accès à la caméra');
     const Detector = (window as unknown as { BarcodeDetector?: new (options?: { formats: string[] }) => BarcodeDetectorLike }).BarcodeDetector;
     if (!Detector || !navigator.mediaDevices?.getUserMedia) {
       setCameraUnavailable(true);
@@ -234,20 +236,15 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
   };
 
   const processPhoto = async (file: File) => {
-    setError(null); setSelected(null); setProducts([]); setRecognizedText('');
+    setError(null); setSelected(null); setProducts([]); setRecognizedText('');trace('image',`Image reçue : ${file.name||'sans nom'} · ${Math.round(file.size/1024)} Ko · ${file.type||'type inconnu'}`);
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     const url = URL.createObjectURL(file);
     setPhotoUrl(url);
     try {
-      const bitmap = await createImageBitmap(file);
+      const bitmap = await createImageBitmap(file);trace('image',`Image décodée : ${bitmap.width} × ${bitmap.height}`,'success');
       const BarcodeDetector = (window as unknown as { BarcodeDetector?: new (options?: { formats: string[] }) => BarcodeDetectorLike }).BarcodeDetector;
-      if (BarcodeDetector) {
-        const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf'] });
-        const found = (await detector.detect(bitmap)).find((item) => item.rawValue)?.rawValue;
-        if (found) { bitmap.close(); await findBarcode(found); return; }
-      }
-      setOcrAvailable(true);
-      setBusy(true);
+      if(BarcodeDetector){try{const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','itf']});const detected=await detector.detect(bitmap);const found=detected.find(item=>item.rawValue)?.rawValue;trace('barcode',found?`Code-barres détecté visuellement : ${found}`:`Aucun code-barres visuel détecté (${detected.length} résultat)`,found?'success':'warning');if(found){bitmap.close();await findBarcode(found);return;}}catch(error){trace('barcode','Détection visuelle indisponible ; bascule OCR.','warning',error instanceof Error?error.message:String(error));}}else trace('barcode','BarcodeDetector absent du navigateur ; bascule OCR.','warning');
+      setOcrAvailable(true);trace('ocr','Démarrage OCR Tesseract (français + anglais)');setBusy(true);
       try {
         const api = await loadTesseract();
         const worker = await api.createWorker('fra+eng', 1, {
@@ -257,10 +254,9 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
         });
         try {
           const result = await worker.recognize(bitmap);
-          const text = result.data.text?.trim() || '';
-          setRecognizedText(text);
+          const text=result.data.text?.trim()||'';trace('ocr',text?`OCR terminé : ${text.length} caractères reconnus`:'OCR terminé : aucun texte reconnu',text?'success':'warning',text.slice(0,500));setRecognizedText(text);const ocrBarcode=extractGtinFromText(text);if(ocrBarcode)trace('barcode',`Code GTIN extrait du texte OCR : ${ocrBarcode}`,'success');
           const firstUsefulLine = text.split(/\r?\n/).map(line => line.trim()).find(line => line.length >= 3);
-          if (firstUsefulLine && mode === 'package') setQuery(firstUsefulLine.slice(0, 100));
+          if(ocrBarcode&&mode!=='label'){bitmap.close();await findBarcode(ocrBarcode);return;}if(firstUsefulLine&&mode==='package'){const productQuery=firstUsefulLine.slice(0,100);setQuery(productQuery);trace('search',`Recherche automatique à partir de l’emballage : « ${productQuery} »`,'info');void searchByName(productQuery);}
           if (mode === 'label') {
             const values = parseLabelNutrition(text);
             if (typeof values['energy-kcal_100g'] === 'number' && /100\s?(?:g|ml)/i.test(text)) {
@@ -270,12 +266,12 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
           } else if (!text) setError('Aucun texte lisible détecté. Rapprochez la photo du texte et améliorez l’éclairage.');
         } finally { await worker.terminate(); }
       } catch (ocrError) {
-        setOcrAvailable(false);
+        trace('ocr','Échec du moteur OCR','error',ocrError instanceof Error?ocrError.message:String(ocrError));setOcrAvailable(false);
         setError(ocrError instanceof Error ? ocrError.message : 'La reconnaissance du texte a échoué. Vous pouvez saisir les valeurs manuellement.');
       } finally { setBusy(false); }
       bitmap.close();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Impossible de lire cette image.');
+      trace('image','Échec du traitement de l’image','error',reason instanceof Error?reason.message:String(reason));setError(reason instanceof Error ? reason.message : 'Impossible de lire cette image.');
     }
   };
 
@@ -287,7 +283,7 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
     if (!selected) return;
     const energy = nutrient(selected.nutriments, 'energy-kcal_100g', 'energy-kcal_value') ?? ((nutrient(selected.nutriments, 'energy_100g') ?? Number.NaN) / 4.184);
     if (!Number.isFinite(energy)) { setError('Valeur énergétique absente : vérifiez l’étiquette ou choisissez une fiche qui renseigne les calories. Aucune valeur n’a été remplacée par zéro.'); return; }
-    onAddToJournal(mapProduct(selected));
+    trace('journal',`Ajout au journal : ${selected.product_name_fr||selected.product_name||'produit'} (${selected.nutritionSource})`,'success');onAddToJournal(mapProduct(selected));
   };
 
   return (
@@ -348,6 +344,10 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
             </form>
           </>}
 
+          <section className="rounded-xl border border-[#dce5d8] bg-[#f7faf4] p-3" aria-label="Diagnostic du scanner">
+            <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-[#263b2d]">Diagnostic de reconnaissance</p><p className="mt-1 text-[10px] text-[#718075]">{diagnostics.length} événement(s) · détails techniques sans clé API</p></div><button type="button" onClick={()=>setShowDiagnostics(value=>!value)} className="rounded-lg border border-[#dce5d8] bg-white px-3 py-2 text-xs font-bold text-[#286444]">{showDiagnostics?'Masquer':'Afficher'}</button></div>
+            {showDiagnostics&&<div className="mt-3 space-y-2"><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{void navigator.clipboard?.writeText(diagnostics.map(item=>`[${item.time}] [${item.level||'info'}] ${item.stage} — ${item.message}${item.details?`\n${item.details}`:''}`).join('\n'));}} className="rounded-lg bg-[#1d5b3b] px-3 py-2 text-[10px] font-bold text-white">Copier le diagnostic</button><button type="button" onClick={()=>setDiagnostics([])} className="rounded-lg border border-[#dce5d8] bg-white px-3 py-2 text-[10px] font-bold text-[#536357]">Effacer</button></div><div className="max-h-72 space-y-2 overflow-auto rounded-lg bg-white p-2">{diagnostics.length===0?<p className="text-xs text-[#718075]">Aucun événement. Lancez une recherche ou importez une image.</p>:diagnostics.slice().reverse().map(item=><div key={item.id} className="border-b border-[#edf0e8] pb-2 text-[10px] last:border-0"><p className="font-semibold text-[#263b2d]">{item.time} · {item.stage} · {item.message}</p>{item.details&&<pre className="mt-1 whitespace-pre-wrap break-words text-[#718075]">{item.details}</pre>}</div>)}</div></div>}
+          </section>
           {busy && <div role="status" className="flex items-center gap-2 text-xs text-[#536357]"><LoaderCircle className="h-4 w-4 animate-spin" /> Recherche du produit…</div>}
           {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}</p>}
           {products.length > 0 && <div className="space-y-2"><h2 className="text-sm font-bold text-[#263b2d]">Produits correspondants</h2>{products.map((product, index) => <button key={product.code || `${product.product_name}-${index}`} type="button" onClick={() => chooseProduct(product)} className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selected === product ? 'border-[#4b8a5e] bg-[#edf4e8]' : 'border-[#e4eadf] bg-white hover:bg-[#f7f8f3]'}`}>{product.image_url ? <img src={product.image_url} alt="" className="h-14 w-14 rounded-lg object-contain" /> : <span className="h-14 w-14 rounded-lg bg-[#f0f3ec]" />}<span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-[#263b2d]">{product.product_name_fr || product.product_name}</span><span className="mt-1 block truncate text-[10px] text-[#7b887d]">{product.brands || 'Marque non renseignée'} · {product.quantity || 'Format non renseigné'} · {sourceLabel(product.nutritionSource)}</span><span className="mt-1 block text-[10px] text-[#536357]">{nutrient(product.nutriments, 'energy-kcal_100g') ?? '—'} kcal / 100 g</span></span>{selected === product && <Check className="h-4 w-4 text-[#286444]" />}</button>)}</div>}
