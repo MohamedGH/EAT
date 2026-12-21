@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findFoodByBarcode, searchFoodProducts, resetCiqualCacheForTests, type CiqualRow } from '../services/foodCatalog';
+import { findFoodByBarcode, searchFoodProducts, resetCiqualCacheForTests, isValidGtin, extractGtinFromText, type CiqualRow } from '../services/foodCatalog';
 const response=(data:unknown)=>new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});
 const now=()=>new Date('2026-12-20T10:00:00.000Z');
 test('barcode uses OFF first and attaches source and timestamp',async()=>{
@@ -65,6 +65,7 @@ test('source outage is tolerated and missing nutrients remain undefined',async()
  resetCiqualCacheForTests();const products=await searchFoodProducts('pomme',{fetcher:async()=>{throw new Error('offline');},ciqualRows:[{alim_code:'1',alim_nom_fr:'Pomme',energie_kcal_100g:52}],now});
  assert.equal(products.length,1);assert.equal(products[0].nutriments?.proteins_100g,undefined);
 });
+test('OCR extracts only checksum-valid GTIN codes despite common character confusions',()=>{assert.equal(isValidGtin('3057640257773'),true);assert.equal(extractGtinFromText('EAN 3057640257773'),'3057640257773');assert.equal(extractGtinFromText('EAN 3057640257774'),null);assert.equal(extractGtinFromText('Référence 12345'),null);});
 test('invalid barcode is rejected before network calls',async()=>{
  let calls=0;await assert.rejects(()=>findFoodByBarcode('12',{fetcher:async()=>{calls++;return response({});}}),/invalide/i);assert.equal(calls,0);
 });
