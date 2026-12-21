@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ImagePlus, LoaderCircle, Search, ScanLine, X } from 'lucide-react';
+import { BookOpen, Camera, Check, ImagePlus, LoaderCircle, Search, ScanLine, X } from 'lucide-react';
 import type { CatalogItem } from '../types/nutrition';
 import { extractGtinFromText, isValidGtin, findFoodByBarcode, searchFoodProducts, type CatalogDiagnostic, type FoodCatalogProduct } from '../services/foodCatalog';
 import { createOcrCanvas } from '../utils/ocrImage';
@@ -30,6 +30,7 @@ function loadTesseract(): Promise<TesseractApi> {
 }
 interface ScannerViewProps {
   onAddToJournal: (item: CatalogItem) => void;
+  onAddToCatalog: (item: CatalogItem) => Promise<string | null>;
 }
 const asNumber = (value: unknown): number | undefined => {
   if (value === null || value === undefined || value === '') return undefined;
@@ -133,7 +134,9 @@ export function updateLabelNutrient(values: Nutriments, key: string, rawValue: s
   next[key] = value;
   return next;
 }
-export function ScannerView({ onAddToJournal }: ScannerViewProps) {
+export function ScannerView({ onAddToJournal, onAddToCatalog }: ScannerViewProps) {
+  const [catalogSaving, setCatalogSaving] = useState(false);
+  const [catalogSaved, setCatalogSaved] = useState(false);
   const [mode, setMode] = useState<'barcode' | 'package' | 'label'>('barcode');
   const [query, setQuery] = useState('');
   const [barcode, setBarcode] = useState('');
@@ -280,9 +283,21 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
     }
   };
 
-  const chooseProduct = (product: FoodProduct) => setSelected(product);
+  const chooseProduct = (product: FoodProduct) => { setSelected(product); setCatalogSaved(false); };
   const updateSelectedNutrient = (key: string, rawValue: string) => {
     setSelected(current => current ? { ...current, nutriments: updateLabelNutrient(current.nutriments ?? {}, key, rawValue) } : current);
+  };
+  const saveSelectedToCatalog = async () => {
+    if (!selected || catalogSaving || catalogSaved) return;
+    const energy = nutrient(selected.nutriments, 'energy-kcal_100g', 'energy-kcal_value') ?? ((nutrient(selected.nutriments, 'energy_100g') ?? Number.NaN) / 4.184);
+    if (!Number.isFinite(energy)) { setError('Valeur énergétique absente : impossible d’enregistrer ce produit au catalogue.'); return; }
+    setCatalogSaving(true); setError(null);
+    try {
+      const error = await onAddToCatalog(mapProduct(selected));
+      if (error) { setError(error); trace('catalogue', 'Échec de l’enregistrement du produit au catalogue', 'error', error); return; }
+      setCatalogSaved(true); trace('catalogue', `Produit ajouté au catalogue personnel : ${selected.product_name_fr || selected.product_name || 'produit'}`, 'success');
+    } catch (reason) { const message = reason instanceof Error ? reason.message : 'Impossible d’ajouter ce produit au catalogue.'; setError(message); trace('catalogue', 'Échec de l’enregistrement au catalogue', 'error', message); }
+    finally { setCatalogSaving(false); }
   };
   const addSelected = () => {
     if (!selected) return;
@@ -383,7 +398,7 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
             {selected.ingredients_text && <p className="mt-3 text-xs leading-5 text-[#536357]"><strong>Ingrédients : </strong>{selected.ingredients_text}</p>}
             {(selected.allergens || selected.allergens_tags?.length) && <p className="mt-2 text-xs text-amber-800"><strong>Allergènes : </strong>{selected.allergens || selected.allergens_tags?.join(', ')}</p>}
             <p className="mt-3 text-[10px] text-[#7b887d]">Source : {sourceLabel(selected.nutritionSource)} · Récupéré le {new Date(selected.retrievedAt).toLocaleString('fr-FR')}. {selected.sourceReference} Les champs absents ne sont pas interprétés comme zéro. Vérifiez l’étiquette du produit.</p>
-            <button type="button" onClick={addSelected} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white"><Check className="h-4 w-4" /> Ajouter au journal alimentaire</button>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2"><button type="button" onClick={() => void saveSelectedToCatalog()} disabled={catalogSaving || catalogSaved} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#1d5b3b] bg-white px-4 text-xs font-bold text-[#1d5b3b] disabled:opacity-60"><BookOpen className="h-4 w-4" /> {catalogSaving ? "Enregistrement…" : catalogSaved ? "Ajouté au catalogue" : "Ajouter au catalogue"}</button><button type="button" onClick={addSelected} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1d5b3b] px-4 text-xs font-bold text-white"><Check className="h-4 w-4" /> Ajouter au journal alimentaire</button></div>
           </div>}
         </div>
       </section>

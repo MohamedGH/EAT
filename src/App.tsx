@@ -433,7 +433,24 @@ export default function App() {
 
         {activeTab === 'scanner' && (
           <Suspense fallback={<ViewLoadingFallback />}>
-            <ScannerView onAddToJournal={(item) => handleQuickAddFromCatalog(item)} />
+            <ScannerView
+              onAddToJournal={(item) => handleQuickAddFromCatalog(item)}
+              onAddToCatalog={async (item) => {
+                const result = await addCustomItem({
+                  name: item.name,
+                  category: item.category,
+                  unitLabel: item.unitLabel,
+                  defaultWeightPerUnit: item.defaultWeightPerUnit,
+                  kcalPer100: item.kcalPer100,
+                  ...(item.nutritionSource ? { nutritionSource: item.nutritionSource } : {}),
+                  ...(item.nutritionSourceReference ? { nutritionSourceReference: item.nutritionSourceReference } : {}),
+                  ...(item.nutritionRetrievedAt ? { nutritionRetrievedAt: item.nutritionRetrievedAt } : {}),
+                  ...(item.micronutrientsPer100 ? { micronutrientsPer100: item.micronutrientsPer100 } : {}),
+                  ...(item.macronutrientsPer100 ? { macronutrientsPer100: item.macronutrientsPer100 } : {}),
+                });
+                return result.error;
+              }}
+            />
           </Suspense>
         )}
 

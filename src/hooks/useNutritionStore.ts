@@ -161,6 +161,11 @@ export interface NewCustomItemPayload {
   unitLabel: string;
   defaultWeightPerUnit: number;
   kcalPer100: number;
+  nutritionSource?: CatalogItem['nutritionSource'];
+  nutritionSourceReference?: string;
+  nutritionRetrievedAt?: string;
+  micronutrientsPer100?: CatalogItem['micronutrientsPer100'];
+  macronutrientsPer100?: CatalogItem['macronutrientsPer100'];
 }
 
 export function useNutritionStore() {
