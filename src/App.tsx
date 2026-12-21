@@ -409,6 +409,9 @@ export default function App() {
     return addEntry(payload);
   };
 
+  const workflowRunNumber = import.meta.env.VITE_GITHUB_RUN_NUMBER;
+  const workflowRunUrl = import.meta.env.VITE_GITHUB_RUN_URL;
+
   return (
     <div data-ux-profile={uxProfile} className="min-h-screen bg-transparent pb-28 text-slate-900 lg:pb-12">
       <TopBar activeTab={activeTab} onSelectTab={setActiveTab} onOpenQuickAdd={handleOpenQuickAdd} />
@@ -746,6 +749,17 @@ export default function App() {
           </Suspense>
         )}
       </main>
+
+      <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-4 text-[10px] text-slate-400 sm:px-6 lg:px-8" data-testid="build-workflow-info">
+        <span>EAT</span>
+        {workflowRunNumber ? (
+          workflowRunUrl ? (
+            <a href={workflowRunUrl} target="_blank" rel="noreferrer" className="font-semibold text-emerald-800 underline-offset-2 hover:underline" aria-label={`Workflow de déploiement numéro ${workflowRunNumber}`}>
+              Workflow #{workflowRunNumber}
+            </a>
+          ) : <span>Workflow #{workflowRunNumber}</span>
+        ) : <span>Workflow non renseigné pour cette compilation</span>}
+      </footer>
 
       <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} onOpenQuickAdd={handleOpenQuickAdd} />
 
