@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, ImagePlus, LoaderCircle, Search, ScanLine, X } from 'lucide-react';
 import type { CatalogItem } from '../types/nutrition';
 import { extractGtinFromText, isValidGtin, findFoodByBarcode, searchFoodProducts, type CatalogDiagnostic, type FoodCatalogProduct } from '../services/foodCatalog';
+import { createOcrCanvas } from '../utils/ocrImage';
 
 type Nutriments = Record<string, number | string | undefined>;
 type FoodProduct = FoodCatalogProduct;
@@ -11,7 +12,7 @@ interface BarcodeDetectorLike {
 interface TextDetectorLike {
   detect(source: ImageBitmap): Promise<Array<{ rawValue?: string }>>;
 }
-type TesseractWorker = { recognize: (image: ImageBitmap) => Promise<{ data: { text?: string } }>; terminate: () => Promise<unknown> };
+type TesseractWorker = { recognize: (image: HTMLCanvasElement) => Promise<{ data: { text?: string } }>; terminate: () => Promise<unknown> };
 type TesseractApi = { createWorker: (languages: string, oem?: number, options?: Record<string, unknown>) => Promise<TesseractWorker> };
 let tesseractLoad: Promise<TesseractApi> | null = null;
 function loadTesseract(): Promise<TesseractApi> {
@@ -253,7 +254,11 @@ export function ScannerView({ onAddToJournal }: ScannerViewProps) {
           langPath: 'https://tessdata.projectnaptha.com/4.0.0',
         });
         try {
-          const result = await worker.recognize(bitmap);
+          // Tesseract.js 6 ne sait pas lire ImageBitmap directement : fournir un canvas HTML.
+          // Le redimensionnement limite aussi la mémoire sur les photos haute résolution.
+          const ocrCanvas = createOcrCanvas(bitmap);
+          trace('ocr', `Image préparée pour Tesseract : ${ocrCanvas.width} × ${ocrCanvas.height} (canvas)`);
+          const result = await worker.recognize(ocrCanvas);
           const text=result.data.text?.trim()||'';trace('ocr',text?`OCR terminé : ${text.length} caractères reconnus`:'OCR terminé : aucun texte reconnu',text?'success':'warning',text.slice(0,500));setRecognizedText(text);const ocrBarcode=extractGtinFromText(text);if(ocrBarcode)trace('barcode',`Code GTIN extrait du texte OCR : ${ocrBarcode}`,'success');
           const firstUsefulLine = text.split(/\r?\n/).map(line => line.trim()).find(line => line.length >= 3);
           if(ocrBarcode&&mode!=='label'){bitmap.close();await findBarcode(ocrBarcode);return;}if(firstUsefulLine&&mode==='package'){const productQuery=firstUsefulLine.slice(0,100);setQuery(productQuery);trace('search',`Recherche automatique à partir de l’emballage : « ${productQuery} »`,'info');void searchByName(productQuery);}
