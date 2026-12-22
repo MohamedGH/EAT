@@ -447,6 +447,7 @@ export default function App() {
                   ...(item.nutritionRetrievedAt ? { nutritionRetrievedAt: item.nutritionRetrievedAt } : {}),
                   ...(item.micronutrientsPer100 ? { micronutrientsPer100: item.micronutrientsPer100 } : {}),
                   ...(item.macronutrientsPer100 ? { macronutrientsPer100: item.macronutrientsPer100 } : {}),
+                  ...(item.additionalNutrientsPer100 ? { additionalNutrientsPer100: item.additionalNutrientsPer100 } : {}),
                 });
                 return result.error;
               }}
