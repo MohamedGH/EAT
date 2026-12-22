@@ -283,8 +283,8 @@ export function GoalsAccountView({
     try {
       const count = await onImportLocalToCloud();
       setStatusMsg(count > 0
-        ? `${count} nouvelle(s) prise(s) importée(s). Les éléments déjà transférés ont été ignorés.`
-        : 'Aucune nouvelle prise à importer. Les données de démonstration sont exclues.');
+        ? `${count} élément(s) local(aux) ajouté(s) au compte. Les éléments déjà synchronisés ont été ignorés.`
+        : 'Les données du compte sont à jour. Les données de démonstration sont exclues.');
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : "L'import n'a pas pu être terminé. Réessayez.");
     } finally {
@@ -485,10 +485,10 @@ export function GoalsAccountView({
             <div className="space-y-3 p-5">
               {user ? (
                 <>
-                  <div className="rounded-xl bg-[#f7f8f3] p-3 text-[11px] leading-5 text-[#68766b]">Importez les prises enregistrées localement sur cet appareil. Les doublons et les données de démonstration sont ignorés.</div>
+                  <div className="rounded-xl bg-[#f7f8f3] p-3 text-[11px] leading-5 text-[#68766b]">La connexion Google synchronise automatiquement vos prises, repas, aliments personnalisés, routines et préférences. Cette action relance la fusion locale sans remplacer les données du compte.</div>
                   <button type="button" onClick={() => void handleImport()} disabled={importing} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-50">
                     {importing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                    {importing ? 'Import en cours…' : "Importer l'historique local"}
+                    {importing ? 'Import en cours…' : "Synchroniser les données de cet appareil"}
                   </button>
                 </>
               ) : (
