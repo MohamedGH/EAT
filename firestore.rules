@@ -86,7 +86,9 @@ service cloud.firestore {
     function isValidCustomItem(data, userId, itemId) {
       return data.keys().hasAll([
           'id', 'userId', 'name', 'category', 'unitLabel',
-          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt', 'additionalNutrientsPer100'
+          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt',
+          'additionalNutrientsPer100', 'micronutrientsPer100', 'macronutrientsPer100',
+          'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt'
         ])
         && data.keys().hasOnly([
           'id', 'userId', 'name', 'category', 'unitLabel',
