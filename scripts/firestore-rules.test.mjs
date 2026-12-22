@@ -302,3 +302,27 @@ test('les routines refusent les horaires, jours, éléments et champs non confor
     routineData('routine_extra_field', { isAdmin: true })
   ));
 });
+
+test('le catalogue nutritionnel CIQUAL est public en lecture et protégé en écriture', async () => {
+  const anonymousDb = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(anonymousDb, 'foodCatalog/ciqual_123')));
+  await assertFails(setDoc(doc(anonymousDb, 'foodCatalog/ciqual_fake'), {
+    name: 'Faux aliment', foodCategory: 'fruit',
+  }));
+  const signedDb = signedInDb();
+  await assertFails(setDoc(doc(signedDb, 'foodCatalog/ciqual_fake'), {
+    name: 'Faux aliment', foodCategory: 'fruit',
+  }));
+});
+test('les fiches du journal conservent les autres nutriments et refusent les structures invalides', async () => {
+  const db = signedInDb();
+  const path = 'users/user_1/entries/entry_nutrients';
+  await assertSucceeds(setDoc(doc(db, path), entryData('entry_nutrients', {
+    additionalNutrientsPer100: { ciqual_vitamine_c_100g: 45.2, ciqual_beta_carotene_100g: 12 },
+  })));
+  const stored = await assertSucceeds(getDoc(doc(db, path)));
+  assert.equal(stored.data().additionalNutrientsPer100.ciqual_vitamine_c_100g, 45.2);
+  await assertFails(setDoc(doc(db, 'users/user_1/entries/entry_bad_nutrients'), entryData('entry_bad_nutrients', {
+    additionalNutrientsPer100: '45.2',
+  })));
+});
