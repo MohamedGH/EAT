@@ -159,6 +159,12 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    // Official public reference catalog; only the trusted CI deploy service account writes it.
+    match /foodCatalog/{foodId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
