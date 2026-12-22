@@ -31,6 +31,7 @@ import {
 import type { CatalogItem, IntakeEntry, MealRecord, MacronutrientsPer100, MicronutrientsPer100, PersonalMealRoutine, UserSettings } from '../types/nutrition';
 import type { SuggestionFeedback } from '../utils/nutrition';
 import { validatePersonalMealRoutine } from '../utils/personalMealRoutines';
+import { getMissingCloudRecords, toCloudDocumentId } from '../utils/cloudSyncMigration';
 import {
   createDeterministicSeedEntries,
   DEFAULT_SETTINGS,
@@ -175,6 +176,7 @@ export function useNutritionStore() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loadingCloud, setLoadingCloud] = useState(false);
+  const [syncingData, setSyncingData] = useState(false);
   const [loadingMoreEntries, setLoadingMoreEntries] = useState(false);
   const [hasMoreEntries, setHasMoreEntries] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -207,7 +209,6 @@ export function useNutritionStore() {
   );
   const [meals, setMeals] = useState<MealRecord[]>(() => readLocalJson<MealRecord[]>(STORAGE_MEALS_KEY, []));
 
-  const mealRoutineMigrationUserRef = useRef<string | null>(null);
   const lastVisibleEntryRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
 
   const reportFirestoreError = useCallback(
@@ -279,11 +280,12 @@ export function useNutritionStore() {
         const snap = await getDoc(settingsRef);
         if (snap.exists()) {
           const data = snap.data();
-          setSettings({
+          const restoredSettings = {
             dailyCalorieGoal: Number(data.dailyCalorieGoal) || DEFAULT_SETTINGS.dailyCalorieGoal,
-            dailyHydrationGoalMl:
-              Number(data.dailyHydrationGoalMl) || DEFAULT_SETTINGS.dailyHydrationGoalMl,
-          });
+            dailyHydrationGoalMl: Number(data.dailyHydrationGoalMl) || DEFAULT_SETTINGS.dailyHydrationGoalMl,
+          };
+          setSettings(restoredSettings);
+          writeLocalJson(STORAGE_SETTINGS_KEY, restoredSettings);
         } else {
           const localSettings = readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS);
           await setDoc(settingsRef, {
@@ -320,7 +322,9 @@ export function useNutritionStore() {
             timeStr: String(data.timeStr ?? ''),
           };
         });
-        setMeals(loaded.sort((a, b) => b.dateKey.localeCompare(a.dateKey) || b.timeStr.localeCompare(a.timeStr)));
+        const sortedMeals = loaded.sort((a, b) => b.dateKey.localeCompare(a.dateKey) || b.timeStr.localeCompare(a.timeStr));
+        setMeals(sortedMeals);
+        writeLocalJson(STORAGE_MEALS_KEY, sortedMeals);
       },
       (error) => reportFirestoreError(error, OperationType.LIST, mealsPath)
     );
@@ -330,6 +334,11 @@ export function useNutritionStore() {
       (snapshot) => {
         const loaded = snapshot.docs.map(toIntakeEntry);
         setEntries(loaded);
+        const localBackup = new Map(readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []).map((entry) => [entry.id, entry]));
+        for (const entry of loaded) localBackup.set(entry.id, entry);
+        writeLocalJson(STORAGE_ENTRIES_KEY, [...localBackup.values()].sort(
+          (a, b) => b.dateKey.localeCompare(a.dateKey) || b.timeStr.localeCompare(a.timeStr)
+        ));
         // Keep the cursor aligned with the live first page. New and deleted
         // entries can move the page boundary while the listener is active.
         lastVisibleEntryRef.current = snapshot.docs.at(-1) ?? null;
@@ -361,6 +370,7 @@ export function useNutritionStore() {
           };
         });
         setSuggestionFeedbackState(loaded);
+        writeLocalJson(STORAGE_SUGGESTION_FEEDBACK_KEY, loaded);
       },
       (error) => reportFirestoreError(error, OperationType.LIST, feedbackPath)
     );
@@ -393,6 +403,7 @@ export function useNutritionStore() {
           };
         });
         setCustomItems(loaded);
+        writeLocalJson(STORAGE_CUSTOM_ITEMS_KEY, loaded);
       },
       (error) => reportFirestoreError(error, OperationType.LIST, itemsPath)
     );
@@ -415,39 +426,9 @@ export function useNutritionStore() {
           return validatePersonalMealRoutine(candidate) ? [] : [candidate];
         });
         setPersonalMealRoutines(loaded);
+        writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, loaded);
 
-        // Routines created before sign-in are imported once into this account.
-        if (mealRoutineMigrationUserRef.current === uid) return;
-        mealRoutineMigrationUserRef.current = uid;
-        const localRoutines = readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, [])
-          .filter((routine) => routine && !validatePersonalMealRoutine(routine));
-        const cloudIds = new Set(snapshot.docs.map((item) => item.id));
-        const missing = localRoutines.filter((routine) => !cloudIds.has(routine.id));
-        if (missing.length === 0) {
-          writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, []);
-          return;
-        }
-
-        setPersonalMealRoutines((current) => {
-          const merged = new Map(current.map((routine) => [routine.id, routine]));
-          for (const routine of missing) if (!merged.has(routine.id)) merged.set(routine.id, routine);
-          return [...merged.values()];
-        });
-        const migrationBatch = writeBatch(db);
-        for (const routine of missing) {
-          migrationBatch.set(doc(db, routinesPath, routine.id), {
-            ...routine,
-            userId: uid,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-        void migrationBatch.commit()
-          .then(() => writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, []))
-          .catch((error) => {
-            mealRoutineMigrationUserRef.current = null;
-            reportFirestoreError(error, OperationType.WRITE, routinesPath);
-          });
+        writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, loaded);
       },
       (error) => reportFirestoreError(error, OperationType.LIST, routinesPath)
     );
@@ -458,7 +439,6 @@ export function useNutritionStore() {
       unsubItems();
       unsubFeedback();
       unsubMealRoutines();
-      if (mealRoutineMigrationUserRef.current === uid) mealRoutineMigrationUserRef.current = null;
     };
   }, [authReady, user, reportFirestoreError]);
 
@@ -1045,69 +1025,256 @@ export function useNutritionStore() {
 
   const importLocalEntriesToCloud = useCallback(async (): Promise<number> => {
     if (!user) return 0;
-    const localEntries = readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []);
-    // Seed records are demo content, not personal history: never transfer them.
-    const candidates = localEntries.filter(
-      (entry) => entry && typeof entry.id === 'string' && !entry.id.startsWith('seed_')
-    );
-    if (candidates.length === 0) return 0;
 
-    let importedCount = 0;
-    const path = `users/${user.uid}/entries`;
+    const uid = user.uid;
+    const rootPath = 'users/' + uid;
+    const entriesPath = rootPath + '/entries';
+    const mealsPath = rootPath + '/meals';
+    const itemsPath = rootPath + '/customItems';
+    const feedbackPath = rootPath + '/suggestionFeedback';
+    const routinesPath = rootPath + '/mealRoutines';
+
+    // Capture local data synchronously before cloud listeners can refresh the UI.
+    const localEntries = readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []);
+    const localMeals = readLocalJson<MealRecord[]>(STORAGE_MEALS_KEY, []);
+    const localItems = readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, []);
+    const localFeedback = readLocalJson<SuggestionFeedback[]>(STORAGE_SUGGESTION_FEEDBACK_KEY, []);
+    const localRoutines = readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, []);
+
+    setSyncingData(true);
+    setActionError(null);
 
     try {
-      for (let offset = 0; offset < candidates.length; offset += IMPORT_BATCH_SIZE) {
-        const chunk = candidates.slice(offset, offset + IMPORT_BATCH_SIZE);
-        const prepared = chunk.map((entry) => {
-          const id = toMigrationDocumentId(entry.id);
-          const payload: NewEntryPayload = {
-            name: entry.name,
-            category: entry.category,
-            mealMoment: entry.mealMoment,
-            dateKey: entry.dateKey,
-            timeStr: entry.timeStr,
-            quantity: entry.quantity,
-            unitLabel: entry.unitLabel,
-            unitWeight: entry.unitWeight,
-            weightMode: entry.weightMode,
-            totalWeight: entry.totalWeight,
-            kcalPer100: entry.kcalPer100,
-            totalCalories: entry.totalCalories,
-          };
-          const validationError = validateEntryInput({ id, ...payload });
-          if (validationError) {
-            throw new Error(`Entrée locale invalide (${entry.id}) : ${validationError}`);
-          }
-          return { sourceId: entry.id, id, payload };
+      // Read every collection before the first write. A failed cloud read must
+      // never be interpreted as an empty account and must never trigger uploads.
+      const [cloudEntries, cloudMeals, cloudItems, cloudFeedback, cloudRoutines] = await Promise.all([
+        getDocs(query(collection(db, entriesPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, mealsPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, itemsPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, feedbackPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, routinesPath), where('userId', '==', uid))),
+      ]);
+
+      const idSet = (snapshot: QuerySnapshot<DocumentData>) => new Set(snapshot.docs.map((item) => item.id));
+      const validMeals = localMeals.filter((meal) =>
+        meal && typeof meal.id === 'string' && !meal.id.startsWith('seed_')
+        && typeof meal.name === 'string' && meal.name.trim().length > 0
+        && /^\\d{4}-\\d{2}-\\d{2}$/.test(meal.dateKey)
+        && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(meal.timeStr)
+        && ['breakfast', 'lunch', 'snack', 'dinner'].includes(meal.mealMoment)
+      );
+      const mealIdMap = new Map(validMeals.map((meal) => [meal.id, toCloudDocumentId(meal.id)]));
+
+      const validEntries = localEntries.filter((entry) =>
+        entry && typeof entry.id === 'string' && !entry.id.startsWith('seed_')
+      );
+      const entryPayload = (entry: IntakeEntry, id: string): NewEntryPayload => {
+        const payload: NewEntryPayload = {
+          name: entry.name,
+          category: entry.category,
+          mealMoment: entry.mealMoment,
+          dateKey: entry.dateKey,
+          timeStr: entry.timeStr,
+          quantity: entry.quantity,
+          unitLabel: entry.unitLabel,
+          unitWeight: entry.unitWeight,
+          weightMode: entry.weightMode,
+          totalWeight: entry.totalWeight,
+          kcalPer100: entry.kcalPer100,
+          totalCalories: entry.totalCalories,
+          ...(entry.mealId ? { mealId: mealIdMap.get(entry.mealId) || toCloudDocumentId(entry.mealId) } : {}),
+          ...(entry.micronutrientsPer100 ? { micronutrientsPer100: entry.micronutrientsPer100 } : {}),
+          ...(entry.macronutrientsPer100 ? { macronutrientsPer100: entry.macronutrientsPer100 } : {}),
+          ...(entry.additionalNutrientsPer100 ? { additionalNutrientsPer100: entry.additionalNutrientsPer100 } : {}),
+          ...(entry.nutritionSource ? { nutritionSource: entry.nutritionSource } : {}),
+          ...(entry.nutritionSourceReference ? { nutritionSourceReference: entry.nutritionSourceReference } : {}),
+          ...(entry.nutritionRetrievedAt ? { nutritionRetrievedAt: entry.nutritionRetrievedAt } : {}),
+        };
+        const validationError = validateEntryInput({ id, ...payload });
+        if (validationError) throw new Error('Prise locale invalide (' + entry.id + ') : ' + validationError);
+        return payload;
+      };
+
+      const validItems = localItems.filter((item) => {
+        if (!item || typeof item.id !== 'string' || item.id.startsWith('seed_')) return false;
+        const validationError = validateCustomItemInput({
+          name: item.name,
+          category: item.category,
+          unitLabel: item.unitLabel,
+          defaultWeightPerUnit: item.defaultWeightPerUnit,
+          kcalPer100: item.kcalPer100,
+          ...(item.additionalNutrientsPer100 ? { additionalNutrientsPer100: item.additionalNutrientsPer100 } : {}),
         });
+        if (validationError) throw new Error('Aliment personnalisé invalide (' + item.id + ') : ' + validationError);
+        return true;
+      });
 
-        // Stable document IDs make a repeated import idempotent. Existing
-        // documents are checked before writes so their creation timestamps stay immutable.
-        const existingSnapshots = await Promise.all(
-          prepared.map((item) => getDoc(doc(db, path, item.id)))
-        );
-        const missing = prepared.filter((_, index) => !existingSnapshots[index].exists());
-        if (missing.length === 0) continue;
+      const validFeedback = localFeedback.filter((feedback) =>
+        feedback && typeof feedback.id === 'string' && !feedback.id.startsWith('seed_')
+        && /^[a-zA-Z0-9_-]{1,128}$/.test(feedback.id)
+        && Boolean(feedback.itemKey) && feedback.itemKey.length <= 128
+        && Boolean(feedback.itemName?.trim()) && feedback.itemName.length <= 120
+        && ['food', 'drink'].includes(feedback.category)
+        && ['breakfast', 'lunch', 'snack', 'dinner'].includes(feedback.mealMoment)
+        && /^\\d{4}-\\d{2}-\\d{2}$/.test(feedback.referenceDateKey)
+        && Number.isFinite(feedback.predictionScore) && feedback.predictionScore >= 0 && feedback.predictionScore <= 100
+        && ['strong', 'moderate', 'low'].includes(feedback.predictionLevel)
+        && ['relevant', 'irrelevant'].includes(feedback.vote)
+      );
+      const validRoutines = localRoutines.filter((routine) =>
+        routine && typeof routine.id === 'string' && !routine.id.startsWith('seed_')
+        && !validatePersonalMealRoutine(routine)
+      );
 
-        const batch = writeBatch(db);
-        for (const item of missing) {
-          batch.set(doc(db, path, item.id), {
-            id: item.id,
-            userId: user.uid,
-            ...item.payload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+      const writeMissing = async <T extends { id?: unknown }>(
+        path: string,
+        records: readonly T[],
+        existingIds: ReadonlySet<string>,
+        makePayload: (record: T, id: string) => DocumentData,
+      ): Promise<number> => {
+        const missing = getMissingCloudRecords(records, existingIds);
+        let written = 0;
+        for (let offset = 0; offset < missing.length; offset += 400) {
+          const batch = writeBatch(db);
+          for (const item of missing.slice(offset, offset + 400)) {
+            batch.set(doc(db, path, item.id), {
+              ...makePayload(item.record, item.id),
+              id: item.id,
+              userId: uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+          written += Math.min(400, missing.length - offset);
         }
-        await batch.commit();
-        importedCount += missing.length;
+        return written;
+      };
+
+      let importedCount = 0;
+      importedCount += await writeMissing(mealsPath, validMeals, idSet(cloudMeals), (meal) => ({
+        name: meal.name.trim().slice(0, 80),
+        mealMoment: meal.mealMoment,
+        dateKey: meal.dateKey,
+        timeStr: meal.timeStr,
+      }));
+      importedCount += await writeMissing(itemsPath, validItems, idSet(cloudItems), (item) => ({
+        name: item.name.trim().slice(0, 120),
+        category: item.category,
+        unitLabel: item.unitLabel.trim().slice(0, 32),
+        defaultWeightPerUnit: item.defaultWeightPerUnit,
+        kcalPer100: item.kcalPer100,
+        additionalNutrientsPer100: item.additionalNutrientsPer100 || {},
+        ...(item.micronutrientsPer100 ? { micronutrientsPer100: item.micronutrientsPer100 } : {}),
+        ...(item.macronutrientsPer100 ? { macronutrientsPer100: item.macronutrientsPer100 } : {}),
+        ...(item.nutritionSource ? { nutritionSource: item.nutritionSource } : {}),
+        ...(item.nutritionSourceReference ? { nutritionSourceReference: item.nutritionSourceReference } : {}),
+        ...(item.nutritionRetrievedAt ? { nutritionRetrievedAt: item.nutritionRetrievedAt } : {}),
+      }));
+      importedCount += await writeMissing(feedbackPath, validFeedback, idSet(cloudFeedback), (feedback) => ({
+        itemKey: feedback.itemKey,
+        itemName: feedback.itemName.trim(),
+        category: feedback.category,
+        mealMoment: feedback.mealMoment,
+        referenceDateKey: feedback.referenceDateKey,
+        predictionScore: feedback.predictionScore,
+        predictionLevel: feedback.predictionLevel,
+        vote: feedback.vote,
+      }));
+      importedCount += await writeMissing(routinesPath, validRoutines, idSet(cloudRoutines), (routine) => ({
+        name: routine.name,
+        mealMoment: routine.mealMoment,
+        daysOfWeek: routine.daysOfWeek,
+        timeStr: routine.timeStr,
+        enabled: routine.enabled,
+        items: routine.items,
+      }));
+      importedCount += await writeMissing(entriesPath, validEntries, idSet(cloudEntries), (entry) => {
+        const id = toCloudDocumentId(entry.id as string);
+        return entryPayload(entry as IntakeEntry, id) as unknown as DocumentData;
+      });
+
+      // Refresh local backup from the complete cloud collections after the merge.
+      // This is what makes a later sign-out safe and avoids re-importing stale copies.
+      const [allEntries, allMeals, allItems, allFeedback, allRoutines] = await Promise.all([
+        getDocs(query(collection(db, entriesPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, mealsPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, itemsPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, feedbackPath), where('userId', '==', uid))),
+        getDocs(query(collection(db, routinesPath), where('userId', '==', uid))),
+      ]);
+      if (auth.currentUser?.uid === uid) {
+        writeLocalJson(STORAGE_ENTRIES_KEY, allEntries.docs.map(toIntakeEntry));
+        writeLocalJson(STORAGE_MEALS_KEY, allMeals.docs.map((item) => ({
+          id: item.id,
+          name: String(item.data().name ?? ''),
+          mealMoment: item.data().mealMoment as MealRecord['mealMoment'],
+          dateKey: String(item.data().dateKey ?? ''),
+          timeStr: String(item.data().timeStr ?? ''),
+        })));
+        writeLocalJson(STORAGE_CUSTOM_ITEMS_KEY, allItems.docs.map((item) => ({
+          id: item.id,
+          name: String(item.data().name ?? ''),
+          category: item.data().category === 'drink' ? 'drink' : 'food',
+          unitLabel: String(item.data().unitLabel ?? ''),
+          defaultWeightPerUnit: Number(item.data().defaultWeightPerUnit),
+          kcalPer100: Number(item.data().kcalPer100),
+          ...(item.data().additionalNutrientsPer100 && typeof item.data().additionalNutrientsPer100 === 'object' ? { additionalNutrientsPer100: item.data().additionalNutrientsPer100 as Record<string, number> } : {}),
+          ...(item.data().micronutrientsPer100 && typeof item.data().micronutrientsPer100 === 'object' ? { micronutrientsPer100: item.data().micronutrientsPer100 as CatalogItem['micronutrientsPer100'] } : {}),
+          ...(item.data().macronutrientsPer100 && typeof item.data().macronutrientsPer100 === 'object' ? { macronutrientsPer100: item.data().macronutrientsPer100 as CatalogItem['macronutrientsPer100'] } : {}),
+          ...(typeof item.data().nutritionSource === 'string' ? { nutritionSource: item.data().nutritionSource as CatalogItem['nutritionSource'] } : {}),
+          ...(typeof item.data().nutritionSourceReference === 'string' ? { nutritionSourceReference: item.data().nutritionSourceReference } : {}),
+          ...(typeof item.data().nutritionRetrievedAt === 'string' ? { nutritionRetrievedAt: item.data().nutritionRetrievedAt } : {}),
+          isCustom: true,
+        })));
+        writeLocalJson(STORAGE_SUGGESTION_FEEDBACK_KEY, allFeedback.docs.map((item) => ({
+          id: item.id,
+          itemKey: String(item.data().itemKey),
+          itemName: String(item.data().itemName),
+          category: item.data().category === 'drink' ? 'drink' : 'food',
+          mealMoment: item.data().mealMoment as SuggestionFeedback['mealMoment'],
+          referenceDateKey: String(item.data().referenceDateKey),
+          predictionScore: Number(item.data().predictionScore),
+          predictionLevel: item.data().predictionLevel as SuggestionFeedback['predictionLevel'],
+          vote: item.data().vote as SuggestionFeedback['vote'],
+        })));
+        writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, allRoutines.docs.map((item) => ({
+          id: item.id,
+          name: String(item.data().name ?? ''),
+          mealMoment: item.data().mealMoment as PersonalMealRoutine['mealMoment'],
+          daysOfWeek: Array.isArray(item.data().daysOfWeek) ? item.data().daysOfWeek.map(Number) : [],
+          timeStr: String(item.data().timeStr ?? ''),
+          enabled: item.data().enabled === true,
+          items: Array.isArray(item.data().items) ? item.data().items as PersonalMealRoutine['items'] : [],
+        })));
       }
+
+      console.info('[EAT][SYNC] initial-merge-completed', {
+        uidSuffix: uid.slice(-6),
+        importedCount,
+        localEntries: validEntries.length,
+        localMeals: validMeals.length,
+        localCustomItems: validItems.length,
+        localFeedback: validFeedback.length,
+        localRoutines: validRoutines.length,
+      });
       return importedCount;
     } catch (error) {
-      reportFirestoreError(error, OperationType.WRITE, path);
-      throw new Error(getFriendlyError(error));
+      const message = reportFirestoreError(error, OperationType.WRITE, rootPath);
+      throw new Error(message);
+    } finally {
+      setSyncingData(false);
     }
   }, [user, reportFirestoreError]);
+
+  // Merge personal local records automatically after Google authentication.
+  // Stable ids make this safe to repeat across tabs and devices.
+  useEffect(() => {
+    if (!authReady || !user) return;
+    void importLocalEntriesToCloud().catch(() => {
+      // The store exposes the actionable Firestore error; local data is retained.
+    });
+  }, [authReady, user, importLocalEntriesToCloud]);
 
   // Export every cloud page, not only the first 300 entries currently shown in the journal.
   const exportAllEntries = useCallback(async (): Promise<IntakeEntry[]> => {
@@ -1195,6 +1362,7 @@ export function useNutritionStore() {
     authReady,
     user,
     loadingCloud,
+    syncingData,
     loadingMoreEntries,
     hasMoreEntries,
     actionError,
