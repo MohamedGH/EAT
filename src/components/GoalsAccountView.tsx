@@ -127,7 +127,7 @@ interface GoalsAccountViewProps {
   onSignOut: () => Promise<void>;
   onImportLocalToCloud: () => Promise<number>;
   onExportEntries: () => Promise<IntakeEntry[]>;
-  onResetDemo: () => void;
+  onClearDemoData: () => number;
   uxProfile: UXProfile;
   onChangeUxProfile: (profile: UXProfile) => void;
   uxDisplaySettings: UXDisplaySettings;
@@ -143,7 +143,7 @@ export function GoalsAccountView({
   onSignOut,
   onImportLocalToCloud,
   onExportEntries,
-  onResetDemo,
+  onClearDemoData,
   uxProfile,
   onChangeUxProfile,
   uxDisplaySettings,
@@ -528,20 +528,20 @@ export function GoalsAccountView({
               <div className="flex items-start gap-2.5">
                 <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-xs font-bold text-[#263b2d]">Données de démonstration</h2>
-                  <p className="mt-1 text-[10px] leading-5 text-[#7b887d]">Réinitialisez le journal local et les exemples. Cette opération remplace les données locales actuelles.</p>
+                  <h2 className="text-xs font-bold text-[#263b2d]">Données fictives</h2>
+                  <p className="mt-1 text-[10px] leading-5 text-[#7b887d]">Supprimez uniquement les lignes d’exemple du journal local. Vos prises personnelles, repas, aliments personnalisés, routines et objectifs sont conservés.</p>
                   {confirmReset ? (
                     <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
-                      <p className="text-[11px] font-bold text-rose-800">Remplacer les données locales par les exemples de démonstration ?</p>
+                      <p className="text-[11px] font-bold text-rose-800">Effacer uniquement les données fictives du journal local ?</p>
                       <p className="mt-1 text-[10px] leading-4 text-rose-700/80">Cette action ne peut pas être annulée.</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button type="button" onClick={() => setConfirmReset(false)} className="min-h-9 rounded-lg border border-rose-200 bg-white px-3 text-[10px] font-bold text-rose-800 transition hover:bg-rose-100">Annuler</button>
-                        <button type="button" onClick={() => { onResetDemo(); setConfirmReset(false); setStatusMsg('Les données de démonstration ont été réinitialisées.'); setErrorMsg(null); }} className="min-h-9 rounded-lg bg-rose-700 px-3 text-[10px] font-bold text-white transition hover:bg-rose-800">Confirmer la réinitialisation</button>
+                        <button type="button" onClick={() => { onClearDemoData(); setConfirmReset(false); setStatusMsg('Les données de démonstration ont été réinitialisées.'); setErrorMsg(null); }} className="min-h-9 rounded-lg bg-rose-700 px-3 text-[10px] font-bold text-white transition hover:bg-rose-800">Effacer les données fictives</button>
                       </div>
                     </div>
                   ) : (
                     <button type="button" onClick={() => setConfirmReset(true)} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#e4eadf] bg-white px-3 text-[10px] font-bold text-[#68766b] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700">
-                      <RotateCcw className="h-3.5 w-3.5" /> Réinitialiser les exemples
+                      <RotateCcw className="h-3.5 w-3.5" /> Effacer les données fictives
                     </button>
                   )}
                 </div>
