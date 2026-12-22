@@ -523,20 +523,26 @@ export function GoalsAccountView({
             </div>
           </section>
 
-          {!user && (
-            <section className="rounded-2xl border border-[#e4eadf] bg-white/75 p-4">
+          <section className="rounded-2xl border border-[#e4eadf] bg-white/75 p-4">
               <div className="flex items-start gap-2.5">
                 <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                 <div className="min-w-0 flex-1">
                   <h2 className="text-xs font-bold text-[#263b2d]">Données fictives</h2>
-                  <p className="mt-1 text-[10px] leading-5 text-[#7b887d]">Supprimez uniquement les lignes d’exemple du journal local. Vos prises personnelles, repas, aliments personnalisés, routines et objectifs sont conservés.</p>
+                  <p className="mt-1 text-[10px] leading-5 text-[#7b887d]">Supprimez uniquement les exemples du journal enregistré sur cet appareil. Vos prises personnelles, les données du compte Google, repas, aliments personnalisés, routines et objectifs sont conservés.</p>
                   {confirmReset ? (
                     <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
                       <p className="text-[11px] font-bold text-rose-800">Effacer uniquement les données fictives du journal local ?</p>
                       <p className="mt-1 text-[10px] leading-4 text-rose-700/80">Cette action ne peut pas être annulée.</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button type="button" onClick={() => setConfirmReset(false)} className="min-h-9 rounded-lg border border-rose-200 bg-white px-3 text-[10px] font-bold text-rose-800 transition hover:bg-rose-100">Annuler</button>
-                        <button type="button" onClick={() => { onClearDemoData(); setConfirmReset(false); setStatusMsg('Les données de démonstration ont été réinitialisées.'); setErrorMsg(null); }} className="min-h-9 rounded-lg bg-rose-700 px-3 text-[10px] font-bold text-white transition hover:bg-rose-800">Effacer les données fictives</button>
+                        <button type="button" onClick={() => {
+                          const removedCount = onClearDemoData();
+                          setConfirmReset(false);
+                          setStatusMsg(removedCount > 0
+                            ? `${removedCount} donnée(s) fictive(s) supprimée(s). Vos données personnelles ont été conservées.`
+                            : 'Aucune donnée fictive restante. Vos données personnelles ont été conservées.');
+                          setErrorMsg(null);
+                        }} className="min-h-9 rounded-lg bg-rose-700 px-3 text-[10px] font-bold text-white transition hover:bg-rose-800">Effacer les données fictives</button>
                       </div>
                     </div>
                   ) : (
@@ -547,7 +553,6 @@ export function GoalsAccountView({
                 </div>
               </div>
             </section>
-          )}
         </div>
       </div>
     </div>
