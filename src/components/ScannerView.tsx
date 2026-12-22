@@ -68,6 +68,11 @@ function mapProduct(product: FoodProduct): CatalogItem {
     const value = nutrient(product.nutriments, field);
     return value === undefined ? [] : [[key, value]];
   })) as CatalogItem['macronutrientsPer100'];
+  const additionalNutrientsPer100 = Object.fromEntries(Object.entries(product.nutriments || {}).flatMap(([key, value]) => {
+    if (!key.startsWith('ciqual_')) return [];
+    const parsed = asNumber(value);
+    return parsed === undefined ? [] : [[key, parsed]];
+  }));
   return {
     id: `${product.nutritionSource}_${(product.code || product.product_name || 'product').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`,
     name: [product.product_name_fr || product.product_name, product.brands].filter(Boolean).join(' — ').slice(0, 120) || 'Produit alimentaire',
@@ -80,6 +85,7 @@ function mapProduct(product: FoodProduct): CatalogItem {
     nutritionRetrievedAt: product.retrievedAt,
     ...(Object.keys(micronutrientsPer100 ?? {}).length ? { micronutrientsPer100 } : {}),
     ...(Object.keys(macronutrientsPer100 ?? {}).length ? { macronutrientsPer100 } : {}),
+    ...(Object.keys(additionalNutrientsPer100).length ? { additionalNutrientsPer100 } : {}),
   };
 }
 function sourceLabel(source: FoodProduct['nutritionSource']): string {
