@@ -69,3 +69,18 @@ test('OCR extracts only checksum-valid GTIN codes despite common character confu
 test('invalid barcode is rejected before network calls',async()=>{
  let calls=0;await assert.rejects(()=>findFoodByBarcode('12',{fetcher:async()=>{calls++;return response({});}}),/invalide/i);assert.equal(calls,0);
 });
+
+test('CIQUAL full nutrient profiles are preserved for use by EAT',async()=>{
+ resetCiqualCacheForTests();
+ const rows:CiqualRow[]=[{
+  alim_code:'fru_1',alim_nom_fr:'Kiwi cru',energie_kcal_100g:61,
+  nutriments:{'energy-kcal_100g':61,'proteins_100g':1.1},
+  nutritionPer100:{vitamine_c:{value:92.7,unit:'mg/100 g'},beta_carotene:{value:52,unit:'µg/100 g'}},
+  foodCategory:'fruit',group:'Fruits et légumes',subgroup:'Fruits frais'
+ }];
+ const products=await searchFoodProducts('Kiwi cru',{fetcher:async()=>response({products:[]}),ciqualRows:rows,now});
+ const kiwi=products.find(item=>item.nutritionSource==='ciqual');
+ assert.equal(kiwi?.nutriments?.['ciqual_vitamine_c_100g'],92.7);
+ assert.equal(kiwi?.nutriments?.['ciqual_beta_carotene_100g'],52);
+ assert.equal(kiwi?.categories_tags?.includes('en:fruits'),true);
+});
