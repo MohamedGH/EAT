@@ -72,6 +72,7 @@ export interface CatalogItem {
   nutritionRetrievedAt?: string;
   micronutrientsPer100?: MicronutrientsPer100;
   macronutrientsPer100?: MacronutrientsPer100;
+  additionalNutrientsPer100?: Record<string, number>;
   isCustom?: boolean;
 }
 
@@ -96,6 +97,7 @@ export interface IntakeEntry {
   nutritionRetrievedAt?: string;
   micronutrientsPer100?: MicronutrientsPer100;
   macronutrientsPer100?: MacronutrientsPer100;
+  additionalNutrientsPer100?: Record<string, number>;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
