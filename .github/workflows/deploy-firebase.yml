@@ -62,9 +62,15 @@ jobs:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_EATMANGE_94FE6 }}
 
       - name: Synchronise CIQUAL fruits and vegetables to Firestore
+        id: sync_ciqual
+        continue-on-error: true
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
         run: python scripts/sync-ciqual-firestore.py
+
+      - name: Report CIQUAL Firestore fallback
+        if: steps.sync_ciqual.outcome == 'failure'
+        run: echo "::warning::CIQUAL Firestore cache was not refreshed (the current service account received HTTP 403). The bundled public/data/ciqual-2025.json remains available as the application's fallback; Firebase Hosting and security rules will still be deployed."
 
       - name: Deploy Firebase Hosting and Firestore
         env:
