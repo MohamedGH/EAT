@@ -73,6 +73,7 @@ service cloud.firestore {
         && data.weightMode in ['auto', 'manual']
         && data.totalWeight is number && data.totalWeight > 0 && data.totalWeight <= 50000
         && data.kcalPer100 is number && data.kcalPer100 >= 0 && data.kcalPer100 <= 950
+        && (!('additionalNutrientsPer100' in data) || (data.additionalNutrientsPer100 is map && data.additionalNutrientsPer100.size() <= 100))
         && data.totalCalories is number && data.totalCalories >= 0 && data.totalCalories <= 50000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
@@ -82,7 +83,7 @@ service cloud.firestore {
     function isValidCustomItem(data, userId, itemId) {
       return data.keys().hasAll([
           'id', 'userId', 'name', 'category', 'unitLabel',
-          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt'
+          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt', 'additionalNutrientsPer100'
         ])
         && data.keys().hasOnly([
           'id', 'userId', 'name', 'category', 'unitLabel',
@@ -298,7 +299,7 @@ service cloud.firestore {
           && incoming().userId == existing().userId
           && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'category', 'unitLabel', 'defaultWeightPerUnit', 'kcalPer100', 'updatedAt'
+            'name', 'category', 'unitLabel', 'defaultWeightPerUnit', 'kcalPer100', 'updatedAt', 'additionalNutrientsPer100'
           ]);
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
       }
