@@ -85,14 +85,32 @@ service cloud.firestore {
 
     function isValidCustomItem(data, userId, itemId) {
       return data.keys().hasAll([
-          'id', 'userId', 'name', 'category', 'unitLabel',
-          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt',
-          'additionalNutrientsPer100', 'micronutrientsPer100', 'macronutrientsPer100',
-          'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt'
+          'id',
+          'userId',
+          'name',
+          'category',
+          'unitLabel',
+          'defaultWeightPerUnit',
+          'kcalPer100',
+          'createdAt',
+          'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'userId', 'name', 'category', 'unitLabel',
-          'defaultWeightPerUnit', 'kcalPer100', 'createdAt', 'updatedAt'
+          'id',
+          'userId',
+          'name',
+          'category',
+          'unitLabel',
+          'defaultWeightPerUnit',
+          'kcalPer100',
+          'createdAt',
+          'updatedAt',
+          'additionalNutrientsPer100',
+          'micronutrientsPer100',
+          'macronutrientsPer100',
+          'nutritionSource',
+          'nutritionSourceReference',
+          'nutritionRetrievedAt'
         ])
         && data.id == itemId
         && isValidId(data.id)
@@ -117,13 +135,31 @@ service cloud.firestore {
     function isValidMealRoutineItem(item) {
       return item is map
         && item.keys().hasAll([
-          'id', 'catalogItemId', 'name', 'category', 'quantity', 'unitLabel',
-          'unitWeight', 'weightMode', 'manualWeight', 'kcalPer100',
-          'micronutrientsPer100', 'macronutrientsPer100', 'additionalNutrientsPer100'
+          'id',
+          'catalogItemId',
+          'name',
+          'category',
+          'quantity',
+          'unitLabel',
+          'unitWeight',
+          'weightMode',
+          'manualWeight',
+          'kcalPer100'
         ])
         && item.keys().hasOnly([
-          'id', 'catalogItemId', 'name', 'category', 'quantity', 'unitLabel',
-          'unitWeight', 'weightMode', 'manualWeight', 'kcalPer100'
+          'id',
+          'catalogItemId',
+          'name',
+          'category',
+          'quantity',
+          'unitLabel',
+          'unitWeight',
+          'weightMode',
+          'manualWeight',
+          'kcalPer100',
+          'micronutrientsPer100',
+          'macronutrientsPer100',
+          'additionalNutrientsPer100'
         ])
         && isValidId(item.id)
         && item.catalogItemId is string && item.catalogItemId.size() >= 1 && item.catalogItemId.size() <= 128
