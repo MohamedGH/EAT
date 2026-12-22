@@ -51,12 +51,13 @@ service cloud.firestore {
           'id', 'userId', 'name', 'category', 'mealMoment', 'dateKey', 'timeStr',
           'quantity', 'unitLabel', 'unitWeight', 'weightMode', 'totalWeight',
           'kcalPer100', 'totalCalories', 'createdAt', 'updatedAt', 'mealId',
-          'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt'
+          'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt', 'additionalNutrientsPer100'
         ])
         && (!('mealId' in data) || isValidId(data.mealId))
         && (!('nutritionSource' in data) || data.nutritionSource in ['openfoodfacts', 'ciqual', 'usda', 'manual_label'])
         && (!('nutritionSourceReference' in data) || (data.nutritionSourceReference is string && data.nutritionSourceReference.size() <= 500))
         && (!('nutritionRetrievedAt' in data) || (data.nutritionRetrievedAt is string && data.nutritionRetrievedAt.size() <= 40))
+        && (!('additionalNutrientsPer100' in data) || (data.additionalNutrientsPer100 is map && data.additionalNutrientsPer100.size() <= 100))
         && data.id == entryId
         && isValidId(data.id)
         && data.userId == userId
@@ -197,7 +198,7 @@ service cloud.firestore {
             'name', 'category', 'mealMoment', 'dateKey', 'timeStr',
             'quantity', 'unitLabel', 'unitWeight', 'weightMode',
             'totalWeight', 'kcalPer100', 'totalCalories', 'updatedAt', 'mealId',
-            'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt'
+            'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt', 'additionalNutrientsPer100'
           ]);
         allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
       }
