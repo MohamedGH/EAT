@@ -485,7 +485,7 @@ export function GoalsAccountView({
             <div className="space-y-3 p-5">
               {user ? (
                 <>
-                  <div className="rounded-xl bg-[#f7f8f3] p-3 text-[11px] leading-5 text-[#68766b]">La connexion Google synchronise automatiquement vos prises, repas, aliments personnalisés, routines et préférences. Cette action relance la fusion locale sans remplacer les données du compte.</div>
+                  <div className="rounded-xl bg-[#f7f8f3] p-3 text-[11px] leading-5 text-[#68766b]">La connexion Google synchronise automatiquement vos prises, repas, aliments personnalisés, routines, retours sur les suggestions et objectifs nutritionnels. Cette action relance la fusion locale sans remplacer les données du compte.</div>
                   <button type="button" onClick={() => void handleImport()} disabled={importing} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-50">
                     {importing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
                     {importing ? 'Import en cours…' : "Synchroniser les données de cet appareil"}
