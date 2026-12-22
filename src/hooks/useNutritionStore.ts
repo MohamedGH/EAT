@@ -32,6 +32,7 @@ import type { CatalogItem, IntakeEntry, MealRecord, MacronutrientsPer100, Micron
 import type { SuggestionFeedback } from '../utils/nutrition';
 import { validatePersonalMealRoutine } from '../utils/personalMealRoutines';
 import { getMissingCloudRecords, toCloudDocumentId } from '../utils/cloudSyncMigration';
+import { getStorageScopeTransition, getUserScopedStorageKey } from '../utils/accountStorageScope';
 import {
   createDeterministicSeedEntries,
   DEFAULT_SETTINGS,
@@ -48,6 +49,16 @@ const STORAGE_SUGGESTION_FEEDBACK_KEY = 'carnetcal_suggestion_feedback_v1';
 const STORAGE_MEAL_ROUTINES_KEY = 'carnetcal_personal_meal_routines_v1';
 const STORAGE_MEALS_KEY = 'carnetcal_meals_v1';
 const STORAGE_SEEDED_KEY = 'carnetcal_seeded_v1';
+const STORAGE_OWNER_KEY = 'carnetcal_storage_owner_uid_v1';
+const ACCOUNT_SCOPED_STORAGE_KEYS = [
+  STORAGE_ENTRIES_KEY,
+  STORAGE_CUSTOM_ITEMS_KEY,
+  STORAGE_SETTINGS_KEY,
+  STORAGE_SUGGESTION_FEEDBACK_KEY,
+  STORAGE_MEAL_ROUTINES_KEY,
+  STORAGE_MEALS_KEY,
+  STORAGE_SEEDED_KEY,
+] as const;
 const PAGE_SIZE = 300;
 const IMPORT_BATCH_SIZE = 100;
 
@@ -71,10 +82,60 @@ function readLocalJson<T>(key: string, fallback: T): T {
 
 function writeLocalJson<T>(key: string, value: T): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const serialized = JSON.stringify(value);
+    localStorage.setItem(key, serialized);
+    const ownerUid = localStorage.getItem(STORAGE_OWNER_KEY);
+    if (ownerUid) localStorage.setItem(getUserScopedStorageKey(key, ownerUid), serialized);
   } catch {
     // Storage can be unavailable or full in private browsing contexts.
   }
+}
+
+function activateLocalStorageScope(nextUid: string): boolean {
+  const ownerUid = readLocalString(STORAGE_OWNER_KEY);
+  const transition = getStorageScopeTransition(ownerUid, nextUid);
+  if (transition === 'same-user') return false;
+
+  try {
+    if (transition === 'claim-unowned') {
+      // The first Google account claims the existing guest journal once.
+      for (const key of ACCOUNT_SCOPED_STORAGE_KEYS) {
+        const value = localStorage.getItem(key);
+        if (value !== null) localStorage.setItem(getUserScopedStorageKey(key, nextUid), value);
+      }
+    } else {
+      // Preserve the previous account's local backup before switching users.
+      if (ownerUid) {
+        for (const key of ACCOUNT_SCOPED_STORAGE_KEYS) {
+          const value = localStorage.getItem(key);
+          if (value !== null) localStorage.setItem(getUserScopedStorageKey(key, ownerUid), value);
+        }
+      }
+
+      // Never expose one Google account's local data to another account.
+      for (const key of ACCOUNT_SCOPED_STORAGE_KEYS) {
+        const value = localStorage.getItem(getUserScopedStorageKey(key, nextUid));
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      // An account with no local cache starts empty instead of receiving demo seeds.
+      if (localStorage.getItem(STORAGE_SEEDED_KEY) === null) {
+        localStorage.setItem(STORAGE_SEEDED_KEY, '1');
+      }
+    }
+    localStorage.setItem(STORAGE_OWNER_KEY, nextUid);
+  } catch {
+    // Fail closed: clear shared data so it cannot be migrated into another account.
+    try {
+      for (const key of ACCOUNT_SCOPED_STORAGE_KEYS) localStorage.removeItem(key);
+      localStorage.setItem(STORAGE_SEEDED_KEY, '1');
+      localStorage.setItem(STORAGE_OWNER_KEY, nextUid);
+    } catch {
+      // If storage is unavailable, state is reset below and cannot be migrated from storage.
+    }
+  }
+
+  return transition === 'switch-user';
 }
 
 function getFriendlyError(error: unknown): string {
@@ -234,6 +295,23 @@ export function useNutritionStore() {
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
+      if (nextUser && activateLocalStorageScope(nextUser.uid)) {
+        setEntries(readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, []));
+        setOlderEntries([]);
+        setCustomItems(readLocalJson<CatalogItem[]>(STORAGE_CUSTOM_ITEMS_KEY, []));
+        setSettings(readLocalJson<UserSettings>(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS));
+        setSuggestionFeedbackState(readLocalJson<SuggestionFeedback[]>(STORAGE_SUGGESTION_FEEDBACK_KEY, []));
+        setPersonalMealRoutines(readLocalJson<PersonalMealRoutine[]>(STORAGE_MEAL_ROUTINES_KEY, []));
+        setMeals(readLocalJson<MealRecord[]>(STORAGE_MEALS_KEY, []));
+      } else if (nextUser) {
+        // Persist the claimed guest backup under this account before the first merge.
+        for (const key of ACCOUNT_SCOPED_STORAGE_KEYS) {
+          const value = readLocalString(key);
+          if (value !== null) {
+            try { localStorage.setItem(getUserScopedStorageKey(key, nextUser.uid), value); } catch { /* best effort */ }
+          }
+        }
+      }
       setUser(nextUser);
       setAuthReady(true);
     });
