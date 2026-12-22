@@ -128,6 +128,7 @@ function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEnt
     totalCalories: Number(data.totalCalories),
     ...(data.micronutrientsPer100 && typeof data.micronutrientsPer100 === 'object' ? { micronutrientsPer100: data.micronutrientsPer100 as MicronutrientsPer100 } : {}),
     ...(data.macronutrientsPer100 && typeof data.macronutrientsPer100 === 'object' ? { macronutrientsPer100: data.macronutrientsPer100 as MacronutrientsPer100 } : {}),
+    ...(data.additionalNutrientsPer100 && typeof data.additionalNutrientsPer100 === 'object' ? { additionalNutrientsPer100: data.additionalNutrientsPer100 as Record<string, number> } : {}),
     ...(typeof data.nutritionSource === 'string' ? { nutritionSource: data.nutritionSource as IntakeEntry['nutritionSource'] } : {}),
     ...(typeof data.nutritionSourceReference === 'string' ? { nutritionSourceReference: data.nutritionSourceReference } : {}),
     ...(typeof data.nutritionRetrievedAt === 'string' ? { nutritionRetrievedAt: data.nutritionRetrievedAt } : {}),
@@ -150,6 +151,7 @@ export interface NewEntryPayload {
   totalCalories: number;
   micronutrientsPer100?: MicronutrientsPer100;
   macronutrientsPer100?: MacronutrientsPer100;
+  additionalNutrientsPer100?: Record<string, number>;
   nutritionSource?: IntakeEntry['nutritionSource'];
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
