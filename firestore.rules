@@ -51,13 +51,16 @@ service cloud.firestore {
           'id', 'userId', 'name', 'category', 'mealMoment', 'dateKey', 'timeStr',
           'quantity', 'unitLabel', 'unitWeight', 'weightMode', 'totalWeight',
           'kcalPer100', 'totalCalories', 'createdAt', 'updatedAt', 'mealId',
-          'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt', 'additionalNutrientsPer100'
+          'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt', 'additionalNutrientsPer100',
+          'micronutrientsPer100', 'macronutrientsPer100'
         ])
         && (!('mealId' in data) || isValidId(data.mealId))
         && (!('nutritionSource' in data) || data.nutritionSource in ['openfoodfacts', 'ciqual', 'usda', 'manual_label'])
         && (!('nutritionSourceReference' in data) || (data.nutritionSourceReference is string && data.nutritionSourceReference.size() <= 500))
         && (!('nutritionRetrievedAt' in data) || (data.nutritionRetrievedAt is string && data.nutritionRetrievedAt.size() <= 40))
         && (!('additionalNutrientsPer100' in data) || (data.additionalNutrientsPer100 is map && data.additionalNutrientsPer100.size() <= 100))
+        && (!('micronutrientsPer100' in data) || (data.micronutrientsPer100 is map && data.micronutrientsPer100.size() <= 50))
+        && (!('macronutrientsPer100' in data) || (data.macronutrientsPer100 is map && data.macronutrientsPer100.size() <= 50))
         && data.id == entryId
         && isValidId(data.id)
         && data.userId == userId
@@ -98,6 +101,12 @@ service cloud.firestore {
         && data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 32
         && data.defaultWeightPerUnit is number && data.defaultWeightPerUnit >= 1 && data.defaultWeightPerUnit <= 5000
         && data.kcalPer100 is number && data.kcalPer100 >= 0 && data.kcalPer100 <= 950
+        && (!('additionalNutrientsPer100' in data) || (data.additionalNutrientsPer100 is map && data.additionalNutrientsPer100.size() <= 100))
+        && (!('micronutrientsPer100' in data) || (data.micronutrientsPer100 is map && data.micronutrientsPer100.size() <= 50))
+        && (!('macronutrientsPer100' in data) || (data.macronutrientsPer100 is map && data.macronutrientsPer100.size() <= 50))
+        && (!('nutritionSource' in data) || data.nutritionSource in ['openfoodfacts', 'ciqual', 'usda', 'manual_label'])
+        && (!('nutritionSourceReference' in data) || (data.nutritionSourceReference is string && data.nutritionSourceReference.size() <= 500))
+        && (!('nutritionRetrievedAt' in data) || (data.nutritionRetrievedAt is string && data.nutritionRetrievedAt.size() <= 40))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
         && data.updatedAt == request.time;
@@ -107,7 +116,8 @@ service cloud.firestore {
       return item is map
         && item.keys().hasAll([
           'id', 'catalogItemId', 'name', 'category', 'quantity', 'unitLabel',
-          'unitWeight', 'weightMode', 'manualWeight', 'kcalPer100'
+          'unitWeight', 'weightMode', 'manualWeight', 'kcalPer100',
+          'micronutrientsPer100', 'macronutrientsPer100', 'additionalNutrientsPer100'
         ])
         && item.keys().hasOnly([
           'id', 'catalogItemId', 'name', 'category', 'quantity', 'unitLabel',
@@ -123,7 +133,10 @@ service cloud.firestore {
         && item.weightMode in ['auto', 'manual']
         && (item.manualWeight == null || (item.manualWeight is number && item.manualWeight >= 1 && item.manualWeight <= 50000))
         && (item.weightMode != 'manual' || item.manualWeight is number)
-        && item.kcalPer100 is number && item.kcalPer100 >= 0 && item.kcalPer100 <= 950;
+        && item.kcalPer100 is number && item.kcalPer100 >= 0 && item.kcalPer100 <= 950
+        && (!('micronutrientsPer100' in item) || (item.micronutrientsPer100 is map && item.micronutrientsPer100.size() <= 50))
+        && (!('macronutrientsPer100' in item) || (item.macronutrientsPer100 is map && item.macronutrientsPer100.size() <= 50))
+        && (!('additionalNutrientsPer100' in item) || (item.additionalNutrientsPer100 is map && item.additionalNutrientsPer100.size() <= 100));
     }
 
     function isValidMealRoutine(data, userId, routineId) {
@@ -199,7 +212,8 @@ service cloud.firestore {
             'name', 'category', 'mealMoment', 'dateKey', 'timeStr',
             'quantity', 'unitLabel', 'unitWeight', 'weightMode',
             'totalWeight', 'kcalPer100', 'totalCalories', 'updatedAt', 'mealId',
-            'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt', 'additionalNutrientsPer100'
+            'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt', 'additionalNutrientsPer100',
+            'micronutrientsPer100', 'macronutrientsPer100'
           ]);
         allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
       }
@@ -299,7 +313,9 @@ service cloud.firestore {
           && incoming().userId == existing().userId
           && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'category', 'unitLabel', 'defaultWeightPerUnit', 'kcalPer100', 'updatedAt', 'additionalNutrientsPer100'
+            'name', 'category', 'unitLabel', 'defaultWeightPerUnit', 'kcalPer100', 'updatedAt',
+            'additionalNutrientsPer100', 'micronutrientsPer100', 'macronutrientsPer100',
+            'nutritionSource', 'nutritionSourceReference', 'nutritionRetrievedAt'
           ]);
         allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
       }
