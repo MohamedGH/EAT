@@ -53,14 +53,15 @@ def numeric(value):
 
 def classify(groups):
     group = normalize(groups[0] if groups else "")
-    subgroup = normalize(groups[-1] if groups else "")
-    if "fruit" in subgroup:
+    for subgroup in reversed(groups[1:]):
+        candidate = normalize(subgroup)
+        if "fruit" in candidate:
+            return "fruit"
+        if "vegetable" in candidate or "legume" in candidate or "legumineuse" in candidate:
+            return "vegetable"
+    if "fruit" in group and "vegetable" not in group and "legume" not in group:
         return "fruit"
-    if "legume" in subgroup or "legumineuse" in subgroup:
-        return "vegetable"
-    if "fruit" in group and "legume" not in group:
-        return "fruit"
-    if "legume" in group and "fruit" not in group:
+    if ("vegetable" in group or "legume" in group) and "fruit" not in group:
         return "vegetable"
     return None
 
@@ -85,110 +86,161 @@ def get_column(headers, pattern):
     return next((i for i, header in enumerate(headers) if re.search(pattern, normalize(header))), None)
 
 def read_ciqual():
-    listing = request_json(f"{API}/api/datasets/:persistentId/versions/:latest/files?persistentId={PID}")
-    entry = next((item for item in listing.get("data", []) if str(item.get("dataFile", {}).get("filename", "")).lower().endswith(".xlsx")), None)
-    if not entry:
-        raise RuntimeError("Fichier XLSX officiel CIQUAL 2025 introuvable.")
-    file_data = request_json(f"{API}/api/access/datafile/{entry['dataFile']['id']}", {"User-Agent": "EAT-food-catalog/1.0"})
-    workbook = load_workbook(__import__("io").BytesIO(file_data), read_only=True, data_only=True)
-    sheet = next((ws for ws in workbook.worksheets if "composition" in normalize(ws.title)), workbook.worksheets[0])
-    rows = sheet.iter_rows(values_only=True)
-    headers = None
-    for row in rows:
-        candidate = [str(value or "").strip() for value in row]
-        if "alim_nom_fr" in candidate and "alim_code" in candidate:
-            headers = candidate
-            break
-    if headers is None:
-        raise RuntimeError("En-têtes CIQUAL introuvables.")
-    index = {name: i for i, name in enumerate(headers)}
-    required = ["alim_code", "alim_nom_fr", "alim_grp_nom_fr", "alim_ssgrp_nom_fr"]
-    missing = [key for key in required if key not in index]
-    if missing:
-        raise RuntimeError("Colonnes de classification manquantes : " + ", ".join(missing))
-    meta = set(index[key] for key in index if key.startswith("alim_") or key in {"alim_nom_sci", "facteur_jones"})
-    nutrient_columns = []
-    for i, header in enumerate(headers):
-        if i in meta or not header:
-            continue
-        unit_match = re.search(r"\(([^()]*/\s*100\s*g)\)", header, re.I)
-        unit = re.sub(r"\s+", "", unit_match.group(1)).replace("100g", "100 g") if unit_match else "per 100 g (unit in source header)"
-        nutrient_columns.append((i, slug(re.sub(r"\s*\([^()]*\)\s*$", "", header)), unit, header))
-    foods = []
-    for row in rows:
-        if not row or len(row) <= index["alim_nom_fr"]:
-            continue
-        code = str(row[index["alim_code"]] or "").strip()
-        name = str(row[index["alim_nom_fr"]] or "").strip()
-        if not code or not name:
-            continue
-        group_names = [str(row[index[key]] or "").strip() for key in ("alim_grp_nom_fr", "alim_ssgrp_nom_fr") if index[key] < len(row)]
-        category = classify(group_names)
-        if not category:
-            continue
-        nutrition = {}
-        for col, key, unit, original_header in nutrient_columns:
-            if col >= len(row):
+    def french_names():
+        path = Path("public/data/ciqual-2025.json")
+        if not path.exists():
+            return {}
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        products = payload if isinstance(payload, list) else payload.get("products", [])
+        return {str(item.get("alim_code")): str(item.get("alim_nom_fr", "")).strip()
+                for item in products if item.get("alim_code") and item.get("alim_nom_fr")}
+
+    def parse_workbook(file_data, names_by_code=None):
+        workbook = load_workbook(__import__("io").BytesIO(file_data), read_only=True, data_only=True)
+        sheet = next((ws for ws in workbook.worksheets
+                      if "composition" in normalize(ws.title) or "food composition" in normalize(ws.title)),
+                     workbook.worksheets[0])
+        rows = sheet.iter_rows(values_only=True)
+        headers = None
+        for row in rows:
+            candidate = [str(value or "").strip() for value in row]
+            if "alim_code" in candidate and any(key in candidate for key in ("alim_nom_fr", "alim_nom_eng")):
+                headers = candidate
+                break
+        if headers is None:
+            workbook.close()
+            raise RuntimeError("Colonnes CIQUAL de code et de nom introuvables.")
+        index = {name: i for i, name in enumerate(headers)}
+        name_key = "alim_nom_fr" if "alim_nom_fr" in index else "alim_nom_eng"
+        group_key = next((key for key in ("alim_grp_nom_fr", "alim_grp_nom_eng") if key in index), None)
+        subgroup_key = next((key for key in ("alim_ssgrp_nom_fr", "alim_ssgrp_nom_eng") if key in index), None)
+        subsubgroup_key = next((key for key in ("alim_ssssgrp_nom_fr", "alim_ssssgrp_nom_eng") if key in index), None)
+        if not group_key or not subgroup_key:
+            workbook.close()
+            raise RuntimeError("Colonnes de groupes CIQUAL introuvables.")
+        meta = {i for key, i in index.items() if key.startswith("alim_") or key == "facteur_jones"}
+        nutrient_columns = []
+        for i, header in enumerate(headers):
+            if i in meta or not header:
                 continue
-            value = numeric(row[col])
-            if value is not None:
-                nutrition[key] = {"value": value, "unit": unit, "sourceLabel": original_header}
-        # Keep the existing EAT nutrient keys for immediate journal compatibility.
-        aliases = {
-            "energie_kcal": "energy-kcal_100g", "energie_reglement_ue_n_1169_2011_kcal": "energy-kcal_100g",
-            "proteines": "proteins_100g", "glucides": "carbohydrates_100g", "lipides": "fat_100g",
-            "sucres": "sugars_100g", "fibres_alimentaires": "fiber_100g", "sel": "salt_100g",
-            "calcium": "calcium_100g", "magnesium": "magnesium_100g", "potassium": "potassium_100g",
-            "sodium": "sodium_100g", "phosphore": "phosphorus_100g", "fer": "iron_100g",
-            "zinc": "zinc_100g", "cuivre": "copper_100g", "manganese": "manganese_100g",
-            "iode": "iodine_100g", "selenium": "selenium_100g",
-        }
-        nutriments = {}
-        for key, item in nutrition.items():
-            target = aliases.get(key)
-            label = normalize(item.get("sourceLabel", key))
-            if not target:
-                if "energie" in label and "kcal" in label:
-                    target = "energy-kcal_100g"
-                elif label.startswith("proteines"):
-                    target = "proteins_100g"
-                elif label.startswith("glucides"):
-                    target = "carbohydrates_100g"
-                elif label.startswith("lipides"):
-                    target = "fat_100g"
-                elif label.startswith("sucres") and "alcool" not in label:
-                    target = "sugars_100g"
-                elif "fibres" in label and "alimentaires" in label:
-                    target = "fiber_100g"
-                elif label.startswith("sel"):
-                    target = "salt_100g"
-                else:
-                    mineral_aliases = {
-                        "calcium": "calcium_100g", "magnesium": "magnesium_100g",
-                        "potassium": "potassium_100g", "sodium": "sodium_100g",
-                        "phosphore": "phosphorus_100g", "fer": "iron_100g",
-                        "zinc": "zinc_100g", "cuivre": "copper_100g",
-                        "manganese": "manganese_100g", "iode": "iodine_100g",
-                        "selenium": "selenium_100g",
-                    }
-                    target = next((value for prefix, value in mineral_aliases.items() if label.startswith(prefix)), None)
-            if target:
-                nutriments[target] = item["value"]
-        food = {
-            "id": f"ciqual_{code}", "ciqualCode": code, "name": name,
-            "nameNormalized": normalize(name), "foodCategory": category,
-            "group": group_names[0] if group_names else "",
-            "subgroup": group_names[1] if len(group_names) > 1 else "",
-            "scientificName": str(row[index["alim_nom_sci"]] or "").strip() if "alim_nom_sci" in index and index["alim_nom_sci"] < len(row) else "",
-            "nutritionPer100": nutrition, "nutriments": nutriments,
-            "referenceWeight": "100 g", "source": "ciqual",
-            "sourceVersion": "2025", "sourceReference": SOURCE,
-            "license": "Licence Ouverte / Open Licence 2.0",
-        }
-        foods.append(food)
-    workbook.close()
-    if len(foods) < 100:
-        raise RuntimeError(f"Import interrompu : seulement {len(foods)} fruits/légumes classés ({len(foods)}).")
+            unit_match = re.search(r"\(([^()]*/\s*100\s*g)\)", header, re.I)
+            unit = re.sub(r"\s+", "", unit_match.group(1)).replace("100g", "100 g") if unit_match else "per 100 g (unit in source header)"
+            nutrient_columns.append((i, slug(re.sub(r"\s*\([^()]*\)\s*$", "", header)), unit, header))
+        foods = []
+        for row in rows:
+            if not row or len(row) <= index["alim_code"]:
+                continue
+            code = str(row[index["alim_code"]] or "").strip()
+            source_name = str(row[index[name_key]] or "").strip()
+            if not code or not source_name:
+                continue
+            name = (names_by_code or {}).get(code) or source_name
+            group_names = [str(row[index[key]] or "").strip()
+                           for key in (group_key, subgroup_key, subsubgroup_key)
+                           if key and index[key] < len(row)]
+            category = classify(group_names)
+            if not category:
+                continue
+            nutrition = {}
+            for col, key, unit, original_header in nutrient_columns:
+                if col >= len(row):
+                    continue
+                raw = str(row[col] or "").strip()
+                value = numeric(raw)
+                if value is not None:
+                    nutrition[key] = {"value": value, "unit": unit, "sourceLabel": original_header}
+                elif raw and raw not in {"-", "—"}:
+                    nutrition[key] = {"value": None, "unit": unit, "sourceLabel": original_header, "rawValue": raw}
+            aliases = {
+                "energie_kcal": "energy-kcal_100g",
+                "energie_reglement_ue_n_1169_2011": "energy-kcal_100g",
+                "energy_regulation_eu_no_1169_2011": "energy-kcal_100g",
+                "proteines": "proteins_100g", "protein": "proteins_100g",
+                "glucides": "carbohydrates_100g", "carbohydrates": "carbohydrates_100g",
+                "lipides": "fat_100g", "fat": "fat_100g",
+                "sucres": "sugars_100g", "sugars": "sugars_100g",
+                "fibres_alimentaires": "fiber_100g", "dietary_fiber": "fiber_100g",
+                "sel": "salt_100g", "salt": "salt_100g",
+            }
+            nutriments = {}
+            mineral_aliases = {
+                "calcium": "calcium_100g", "magnesium": "magnesium_100g",
+                "potassium": "potassium_100g", "sodium": "sodium_100g",
+                "phosphore": "phosphorus_100g", "phosphorus": "phosphorus_100g",
+                "fer": "iron_100g", "iron": "iron_100g", "zinc": "zinc_100g",
+                "cuivre": "copper_100g", "copper": "copper_100g",
+                "manganese": "manganese_100g", "iode": "iodine_100g",
+                "iodine": "iodine_100g", "selenium": "selenium_100g",
+            }
+            for key, item in nutrition.items():
+                label = normalize(item.get("sourceLabel", key))
+                target = aliases.get(key)
+                if not target:
+                    if ("energie" in label or "energy" in label) and "kcal" in label:
+                        target = "energy-kcal_100g"
+                    elif label.startswith("proteines") or label.startswith("protein"):
+                        target = "proteins_100g"
+                    elif label.startswith("glucides") or label.startswith("carbohydrate"):
+                        target = "carbohydrates_100g"
+                    elif label.startswith("lipides") or label.startswith("fat"):
+                        target = "fat_100g"
+                    elif label.startswith("sucres") or label.startswith("sugars"):
+                        target = "sugars_100g"
+                    elif "fibres" in label or "dietary fiber" in label:
+                        target = "fiber_100g"
+                    elif label.startswith("sel") or label.startswith("salt"):
+                        target = "salt_100g"
+                    else:
+                        target = next((value for prefix, value in mineral_aliases.items() if label.startswith(prefix)), None)
+                if target and isinstance(item.get("value"), (int, float)):
+                    nutriments[target] = item["value"]
+            foods.append({
+                "id": f"ciqual_{code}", "ciqualCode": code, "name": name,
+                "nameNormalized": normalize(name), "foodCategory": category,
+                "group": group_names[0] if group_names else "",
+                "subgroup": group_names[1] if len(group_names) > 1 else "",
+                "subSubgroup": group_names[2] if len(group_names) > 2 else "",
+                "scientificName": str(row[index["alim_nom_sci"]] or "").strip()
+                    if "alim_nom_sci" in index and index["alim_nom_sci"] < len(row) else "",
+                "nutritionPer100": nutrition, "nutriments": nutriments,
+                "referenceWeight": "100 g", "source": "ciqual",
+                "sourceVersion": "2025", "sourceReference": SOURCE,
+                "license": "Licence Ouverte / Open Licence 2.0",
+            })
+        workbook.close()
+        if len(foods) < 100:
+            raise RuntimeError(f"Import interrompu : seulement {len(foods)} fruits/légumes classés.")
+        return foods
+
+    # Primary: French workbook from Recherche Data Gouv.
+    try:
+        listing = request_json(f"{API}/api/datasets/:persistentId/versions/:latest/files?persistentId={PID}")
+        entry = next((item for item in listing.get("data", [])
+                      if str(item.get("dataFile", {}).get("filename", "")).lower().endswith(".xlsx")), None)
+        if not entry:
+            raise RuntimeError("Fichier XLSX officiel CIQUAL 2025 introuvable.")
+        file_data = request_json(f"{API}/api/access/datafile/{entry['dataFile']['id']}",
+                                 {"User-Agent": "EAT-food-catalog/1.0"})
+        foods = parse_workbook(file_data)
+        print("Source nutritionnelle utilisée : fichier français Recherche Data Gouv.")
+        return foods
+    except Exception as primary_error:
+        print(f"XLSX français indisponible ({primary_error}); bascule vers le miroir Zenodo.", file=sys.stderr)
+
+    # Fallback: English XLSX mirror. French food labels are recovered by CIQUAL code
+    # from the compact French index generated by scripts/import-ciqual.py just before this step.
+    metadata = request_json("https://zenodo.org/api/records/17550133")
+    entry = next((item for item in metadata.get("files", [])
+                  if str(item.get("key", "")).lower().endswith(".xlsx")), None)
+    if not entry:
+        raise RuntimeError("Aucun fichier XLSX de secours trouvé sur Zenodo.")
+    links = entry.get("links", {})
+    url = links.get("self") or links.get("download")
+    if not url:
+        raise RuntimeError("Lien du fichier XLSX de secours absent.")
+    file_data = request_json(url, {"User-Agent": "EAT-food-catalog/1.0"})
+    foods = parse_workbook(file_data, french_names())
+    print("Source nutritionnelle utilisée : miroir Zenodo (XLSX anglais + libellés français CIQUAL).")
     return foods
 
 def sync_firestore(foods):
