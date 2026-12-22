@@ -17,6 +17,10 @@ export interface CiqualRow {
   zinc_mg_100g?: number | null; cuivre_mg_100g?: number | null;
   manganese_mg_100g?: number | null; iode_µg_100g?: number | null;
   selenium_µg_100g?: number | null;
+  nutriments?: FoodNutriments;
+  nutritionPer100?: Record<string, { value: number; unit?: string; sourceLabel?: string }>;
+  foodCategory?: 'fruit' | 'vegetable';
+  group?: string; subgroup?: string; scientificName?: string;
 }
 type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 export interface CatalogDiagnostic { stage: string; message: string; level?: 'info' | 'success' | 'warning' | 'error'; details?: string; }
@@ -103,12 +107,38 @@ function fromCiqual(row: CiqualRow, now: () => Date): FoodCatalogProduct {
     ['manganese_mg_100g','manganese_100g'],['iode_µg_100g','iodine_100g'],
     ['selenium_µg_100g','selenium_100g']];
   for(const [from,to] of fields){const value=number(row[from]);if(value!==undefined)nutriments[to]=value;}
-  return provenance({code:row.alim_code,product_name:row.alim_nom_fr,product_name_fr:row.alim_nom_fr,nutriments,categories_tags:[]},'ciqual',now);
+  Object.assign(nutriments, row.nutriments || {});
+  for(const [key,entry] of Object.entries(row.nutritionPer100 || {})){if(entry && typeof entry.value==='number')nutriments[`ciqual_${key}_100g`]=entry.value;}
+  return provenance({code:row.alim_code,product_name:row.alim_nom_fr,product_name_fr:row.alim_nom_fr,nutriments,categories_tags:row.foodCategory?[row.foodCategory==='fruit'?'en:fruits':'en:vegetables']:[]},'ciqual',now);
 }
 async function loadCiqual(fetcher: Fetcher, supplied?: CiqualRow[], diagnostic?: Options['onDiagnostic']): Promise<CiqualRow[]> {
   if(supplied){diagnostic?.({stage:'ciqual',message:`CIQUAL fourni : ${supplied.length} lignes`,level:'success'});return supplied;}
   if(ciqualCache){diagnostic?.({stage:'ciqual',message:`CIQUAL depuis le cache : ${ciqualCache.length} lignes`,level:'success'});return ciqualCache;}
-  const data=await json<{products?:CiqualRow[]}|CiqualRow[]>('/data/ciqual-2025.json',fetcher,diagnostic);ciqualCache=Array.isArray(data)?data:(data?.products||[]);diagnostic?.({stage:'ciqual',message:`CIQUAL chargé : ${ciqualCache.length} lignes`,level:ciqualCache.length?'success':'warning'});return ciqualCache;
+  try {
+    const { collection, getDocs, query, where } = await import('firebase/firestore');
+    const { db } = await import('../lib/firebase');
+    const snapshot = await getDocs(query(collection(db, 'foodCatalog'), where('foodCategory', 'in', ['fruit', 'vegetable'])));
+    const rows = snapshot.docs.map(document => {
+      const data = document.data();
+      return {
+        alim_code: String(data.ciqualCode || document.id.replace(/^ciqual_/, '')),
+        alim_nom_fr: String(data.name || ''),
+        foodCategory: data.foodCategory === 'fruit' ? 'fruit' : 'vegetable',
+        group: String(data.group || ''), subgroup: String(data.subgroup || ''),
+        scientificName: String(data.scientificName || ''),
+        nutriments: data.nutriments && typeof data.nutriments === 'object' ? data.nutriments as FoodNutriments : {},
+        nutritionPer100: data.nutritionPer100 && typeof data.nutritionPer100 === 'object' ? data.nutritionPer100 as CiqualRow['nutritionPer100'] : undefined,
+      } satisfies CiqualRow;
+    }).filter(row => row.alim_nom_fr);
+    if(rows.length){ciqualCache=rows;diagnostic?.({stage:'ciqual',message:`Catalogue Firebase chargé : ${rows.length} fruits et légumes`,level:'success'});return rows;}
+    diagnostic?.({stage:'ciqual',message:'Catalogue Firebase vide ; utilisation du fichier de secours.',level:'warning'});
+  } catch(error) {
+    diagnostic?.({stage:'ciqual',message:'Lecture Firebase indisponible ; utilisation du fichier de secours.',level:'warning',details:error instanceof Error?error.message:String(error)});
+  }
+  const data=await json<{products?:CiqualRow[]}|CiqualRow[]>('/data/ciqual-2025.json',fetcher,diagnostic);
+  ciqualCache=Array.isArray(data)?data:(data?.products||[]);
+  diagnostic?.({stage:'ciqual',message:`CIQUAL de secours chargé : ${ciqualCache.length} lignes`,level:ciqualCache.length?'success':'warning'});
+  return ciqualCache;
 }
 export async function findFoodByBarcode(code: string, options: Options = {}): Promise<FoodCatalogProduct> {
   const clean=code.replace(/\D/g,''); if(![8,12,13,14].includes(clean.length))throw new Error('Code-barres invalide.');
