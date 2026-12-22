@@ -352,6 +352,8 @@ export default function App() {
         manualWeight: entry.weightMode === 'manual' ? entry.totalWeight : null,
         kcalPer100: entry.kcalPer100,
         ...(entry.micronutrientsPer100 ? { micronutrientsPer100: entry.micronutrientsPer100 } : {}),
+        ...(entry.macronutrientsPer100 ? { macronutrientsPer100: entry.macronutrientsPer100 } : {}),
+        ...(entry.additionalNutrientsPer100 ? { additionalNutrientsPer100: entry.additionalNutrientsPer100 } : {}),
       })),
     });
   };
