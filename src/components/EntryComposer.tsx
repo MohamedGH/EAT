@@ -75,6 +75,7 @@ export function EntryComposer({
   const [nutritionRetrievedAt, setNutritionRetrievedAt] = useState<string>();
   const [micronutrientsPer100, setMicronutrientsPer100] = useState<CatalogItem['micronutrientsPer100']>();
   const [macronutrientsPer100, setMacronutrientsPer100] = useState<CatalogItem['macronutrientsPer100']>();
+  const [additionalNutrientsPer100, setAdditionalNutrientsPer100] = useState<CatalogItem['additionalNutrientsPer100']>();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -105,6 +106,7 @@ export function EntryComposer({
       setNutritionRetrievedAt(editingEntry.nutritionRetrievedAt);
       setMicronutrientsPer100(editingEntry.micronutrientsPer100);
       setMacronutrientsPer100(editingEntry.macronutrientsPer100);
+      setAdditionalNutrientsPer100(editingEntry.additionalNutrientsPer100);
       setErrorMsg(null);
       setShowSuggestions(false);
       return;
@@ -130,6 +132,7 @@ export function EntryComposer({
     setNutritionRetrievedAt(undefined);
     setMicronutrientsPer100(undefined);
     setMacronutrientsPer100(undefined);
+    setAdditionalNutrientsPer100(undefined);
     setMealId(prefillMealId ?? undefined);
     setCategory(prefillCategory);
     setDateKey(defaultDateKey);
@@ -252,6 +255,7 @@ export function EntryComposer({
     setNutritionRetrievedAt(item.nutritionRetrievedAt);
     setMicronutrientsPer100(item.micronutrientsPer100);
     setMacronutrientsPer100(item.macronutrientsPer100);
+    setAdditionalNutrientsPer100(item.additionalNutrientsPer100);
     setWeightMode('auto');
     setManualWeight(String(computeAutoWeight(qty, item.defaultWeightPerUnit)));
     setShowSuggestions(false);
@@ -294,6 +298,7 @@ export function EntryComposer({
       totalCalories,
       ...(micronutrientsPer100 ? { micronutrientsPer100 } : {}),
       ...(macronutrientsPer100 ? { macronutrientsPer100 } : {}),
+      ...(additionalNutrientsPer100 ? { additionalNutrientsPer100 } : {}),
       ...(nutritionSource ? { nutritionSource } : {}),
       ...(nutritionSourceReference ? { nutritionSourceReference } : {}),
       ...(nutritionRetrievedAt ? { nutritionRetrievedAt } : {}),
