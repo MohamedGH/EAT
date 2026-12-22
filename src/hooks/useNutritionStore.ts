@@ -1394,13 +1394,15 @@ export function useNutritionStore() {
   }, [user, entries, reportFirestoreError]);
 
   const clearLocalDemoData = useCallback((): number => {
-    if (user) return 0;
-
-    const result = removeDemoEntries(entries);
+    // Remove demo rows from this device's backup only. Never issue Firestore deletes.
+    const localEntries = readLocalJson<IntakeEntry[]>(STORAGE_ENTRIES_KEY, entries);
+    const localResult = removeDemoEntries(localEntries);
+    const visibleResult = removeDemoEntries(entries);
     const olderResult = removeDemoEntries(olderEntries);
-    setEntries(result.remaining);
+
+    setEntries(visibleResult.remaining);
     setOlderEntries(olderResult.remaining);
-    writeLocalJson(STORAGE_ENTRIES_KEY, result.remaining);
+    writeLocalJson(STORAGE_ENTRIES_KEY, localResult.remaining);
 
     // Keep the seed marker set: clearing examples must not recreate them on reload.
     try {
@@ -1409,8 +1411,8 @@ export function useNutritionStore() {
       // Ignore storage access failures; the in-memory journal is still cleared.
     }
 
-    return result.removedCount + olderResult.removedCount;
-  }, [user, entries, olderEntries]);
+    return Math.max(localResult.removedCount, visibleResult.removedCount + olderResult.removedCount);
+  }, [entries, olderEntries]);
 
   const handleSignIn = useCallback(async () => {
     setActionError(null);
