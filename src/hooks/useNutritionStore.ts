@@ -33,6 +33,7 @@ import type { SuggestionFeedback } from '../utils/nutrition';
 import { validatePersonalMealRoutine } from '../utils/personalMealRoutines';
 import { getMissingCloudRecords, toCloudDocumentId } from '../utils/cloudSyncMigration';
 import { getStorageScopeTransition, getUserScopedStorageKey } from '../utils/accountStorageScope';
+import { removeDemoEntries } from '../utils/demoData';
 import {
   createDeterministicSeedEntries,
   DEFAULT_SETTINGS,
@@ -1392,19 +1393,24 @@ export function useNutritionStore() {
     }
   }, [user, entries, reportFirestoreError]);
 
-  const resetLocalDemoData = useCallback(() => {
-    if (user) return;
-    const fresh = createDeterministicSeedEntries(formatLocalDateKey(new Date()));
-    setEntries(fresh);
-    setOlderEntries([]);
-    setCustomItems([]);
-    setPersonalMealRoutines([]);
-    setSettings(DEFAULT_SETTINGS);
-    writeLocalJson(STORAGE_ENTRIES_KEY, fresh);
-    writeLocalJson(STORAGE_CUSTOM_ITEMS_KEY, []);
-    writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, []);
-    writeLocalJson(STORAGE_SETTINGS_KEY, DEFAULT_SETTINGS);
-  }, [user]);
+  const clearLocalDemoData = useCallback((): number => {
+    if (user) return 0;
+
+    const result = removeDemoEntries(entries);
+    const olderResult = removeDemoEntries(olderEntries);
+    setEntries(result.remaining);
+    setOlderEntries(olderResult.remaining);
+    writeLocalJson(STORAGE_ENTRIES_KEY, result.remaining);
+
+    // Keep the seed marker set: clearing examples must not recreate them on reload.
+    try {
+      localStorage.setItem(STORAGE_SEEDED_KEY, '1');
+    } catch {
+      // Ignore storage access failures; the in-memory journal is still cleared.
+    }
+
+    return result.removedCount + olderResult.removedCount;
+  }, [user, entries, olderEntries]);
 
   const handleSignIn = useCallback(async () => {
     setActionError(null);
@@ -1471,7 +1477,7 @@ export function useNutritionStore() {
     updateSettings,
     importLocalEntriesToCloud,
     exportAllEntries,
-    resetLocalDemoData,
+    clearLocalDemoData,
     handleSignIn,
     handleSignOut,
   };
