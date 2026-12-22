@@ -195,7 +195,7 @@ export default function App() {
     updateSettings,
     importLocalEntriesToCloud,
     exportAllEntries,
-    resetLocalDemoData,
+    clearLocalDemoData,
     handleSignIn,
     handleSignOut,
   } = useNutritionStore();
@@ -761,7 +761,7 @@ export default function App() {
               onSignOut={handleSignOut}
               onImportLocalToCloud={importLocalEntriesToCloud}
               onExportEntries={exportAllEntries}
-              onResetDemo={resetLocalDemoData}
+              onClearDemoData={clearLocalDemoData}
               uxProfile={uxProfile}
               onChangeUxProfile={handleUxProfileChange}
               uxDisplaySettings={uxDisplaySettings}
