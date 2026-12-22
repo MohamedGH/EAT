@@ -87,6 +87,21 @@ function getFriendlyError(error: unknown): string {
     // The Firebase SDK may return a plain-text message.
   }
 
+  if (/auth\/unauthorized-domain/i.test(detail)) {
+    return "Ce domaine n’est pas autorisé dans Firebase Authentication. Ajoutez le domaine de l’application aux domaines autorisés du projet.";
+  }
+  if (/auth\/operation-not-allowed/i.test(detail)) {
+    return "La connexion Google n’est pas activée dans Firebase Authentication pour ce projet.";
+  }
+  if (/auth\/popup-blocked/i.test(detail)) {
+    return "La fenêtre de connexion Google a été bloquée. Autorisez les fenêtres pop-up pour ce site puis réessayez.";
+  }
+  if (/auth\/popup-closed-by-user|auth\/cancelled-popup-request/i.test(detail)) {
+    return "La fenêtre de connexion Google a été fermée avant la fin de la connexion.";
+  }
+  if (/auth\/network-request-failed/i.test(detail)) {
+    return "La connexion Google n’a pas abouti à cause du réseau. Vérifiez votre connexion puis réessayez.";
+  }
   if (/permission-denied|insufficient permissions/i.test(detail)) {
     return "Accès refusé par Firestore. Vérifiez votre connexion et les règles de sécurité du projet.";
   }
@@ -97,16 +112,6 @@ function getFriendlyError(error: unknown): string {
     return "Le service est momentanément inaccessible. Vérifiez votre connexion puis réessayez.";
   }
   return "L'opération n'a pas pu être terminée. Vos données locales n'ont pas été supprimées.";
-}
-
-function toMigrationDocumentId(sourceId: string): string {
-  let hash = 2166136261;
-  for (let index = 0; index < sourceId.length; index += 1) {
-    hash ^= sourceId.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  const suffix = sourceId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 72);
-  return `local_${(hash >>> 0).toString(36)}_${suffix}`.slice(0, 128);
 }
 
 function toIntakeEntry(snapshot: QueryDocumentSnapshot<DocumentData>): IntakeEntry {
@@ -426,8 +431,6 @@ export function useNutritionStore() {
           return validatePersonalMealRoutine(candidate) ? [] : [candidate];
         });
         setPersonalMealRoutines(loaded);
-        writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, loaded);
-
         writeLocalJson(STORAGE_MEAL_ROUTINES_KEY, loaded);
       },
       (error) => reportFirestoreError(error, OperationType.LIST, routinesPath)
