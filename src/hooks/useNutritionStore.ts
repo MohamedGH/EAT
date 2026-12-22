@@ -168,6 +168,7 @@ export interface NewCustomItemPayload {
   nutritionRetrievedAt?: string;
   micronutrientsPer100?: CatalogItem['micronutrientsPer100'];
   macronutrientsPer100?: CatalogItem['macronutrientsPer100'];
+  additionalNutrientsPer100?: Record<string, number>;
 }
 
 export function useNutritionStore() {
