@@ -169,6 +169,7 @@ export default function App() {
     authReady,
     user,
     loadingCloud,
+    syncingData,
     loadingMoreEntries,
     hasMoreEntries,
     loadMoreEntries,
@@ -426,10 +427,10 @@ export default function App() {
           </div>
         )}
 
-        {loadingCloud && (
+        {(loadingCloud || syncingData) && (
           <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-white/80 px-4 py-3 text-sm text-slate-600 shadow-sm" role="status">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-700/20 border-t-emerald-700" />
-            Synchronisation de votre journal…
+            {syncingData ? 'Fusion des données locales avec votre compte Google…' : 'Récupération de votre journal cloud…'}
           </div>
         )}
 
