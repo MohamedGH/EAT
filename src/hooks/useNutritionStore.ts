@@ -383,6 +383,12 @@ export function useNutritionStore() {
             unitLabel: String(data.unitLabel),
             defaultWeightPerUnit: Number(data.defaultWeightPerUnit),
             kcalPer100: Number(data.kcalPer100),
+            ...(data.micronutrientsPer100 && typeof data.micronutrientsPer100 === 'object' ? { micronutrientsPer100: data.micronutrientsPer100 as CatalogItem['micronutrientsPer100'] } : {}),
+            ...(data.macronutrientsPer100 && typeof data.macronutrientsPer100 === 'object' ? { macronutrientsPer100: data.macronutrientsPer100 as CatalogItem['macronutrientsPer100'] } : {}),
+            ...(data.additionalNutrientsPer100 && typeof data.additionalNutrientsPer100 === 'object' ? { additionalNutrientsPer100: data.additionalNutrientsPer100 as Record<string, number> } : {}),
+            ...(typeof data.nutritionSource === 'string' ? { nutritionSource: data.nutritionSource as CatalogItem['nutritionSource'] } : {}),
+            ...(typeof data.nutritionSourceReference === 'string' ? { nutritionSourceReference: data.nutritionSourceReference } : {}),
+            ...(typeof data.nutritionRetrievedAt === 'string' ? { nutritionRetrievedAt: data.nutritionRetrievedAt } : {}),
             isCustom: true,
           };
         });
