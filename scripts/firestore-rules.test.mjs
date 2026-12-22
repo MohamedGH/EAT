@@ -81,6 +81,9 @@ function routineData(id, overrides = {}) {
       weightMode: 'auto',
       manualWeight: null,
       kcalPer100: 52,
+      micronutrientsPer100: { calcium: 12 },
+      macronutrientsPer100: { proteins: 3 },
+      additionalNutrientsPer100: { vitaminC: 1 },
     }],
     createdAt: serverTime,
     updatedAt: serverTime,
@@ -97,6 +100,23 @@ function mealData(id, overrides = {}) {
     mealMoment: 'lunch',
     dateKey: '2026-12-20',
     timeStr: '12:30',
+    createdAt: serverTime,
+    updatedAt: serverTime,
+    ...overrides,
+  };
+}
+
+function customItemData(id, overrides = {}) {
+  const serverTime = serverTimestamp();
+  return {
+    id,
+    userId: 'user_1',
+    name: 'Granola maison',
+    category: 'food',
+    unitLabel: 'portion',
+    defaultWeightPerUnit: 45,
+    kcalPer100: 420,
+    additionalNutrientsPer100: {},
     createdAt: serverTime,
     updatedAt: serverTime,
     ...overrides,
@@ -319,10 +339,35 @@ test('les fiches du journal conservent les autres nutriments et refusent les str
   const path = 'users/user_1/entries/entry_nutrients';
   await assertSucceeds(setDoc(doc(db, path), entryData('entry_nutrients', {
     additionalNutrientsPer100: { ciqual_vitamine_c_100g: 45.2, ciqual_beta_carotene_100g: 12 },
+    micronutrientsPer100: { calcium: 120, iron: 1.4 },
+    macronutrientsPer100: { proteins: 3.2, carbohydrates: 12.5 },
   })));
   const stored = await assertSucceeds(getDoc(doc(db, path)));
   assert.equal(stored.data().additionalNutrientsPer100.ciqual_vitamine_c_100g, 45.2);
+  assert.equal(stored.data().micronutrientsPer100.calcium, 120);
+  assert.equal(stored.data().macronutrientsPer100.proteins, 3.2);
   await assertFails(setDoc(doc(db, 'users/user_1/entries/entry_bad_nutrients'), entryData('entry_bad_nutrients', {
     additionalNutrientsPer100: '45.2',
   })));
+});
+
+test('les aliments personnalisés synchronisent leurs nutriments et leur provenance', async () => {
+  const db = signedInDb();
+  const path = 'users/user_1/customItems/custom_granola';
+  await assertSucceeds(setDoc(doc(db, path), customItemData('custom_granola', {
+    micronutrientsPer100: { magnesium: 90, iron: 2.1 },
+    macronutrientsPer100: { proteins: 11, fat: 14 },
+    additionalNutrientsPer100: { vitaminC: 3.5 },
+    nutritionSource: 'ciqual',
+    nutritionSourceReference: 'Référence CIQUAL',
+    nutritionRetrievedAt: '2026-12-22T10:00:00.000Z',
+  })));
+  const stored = await assertSucceeds(getDoc(doc(db, path)));
+  assert.equal(stored.data().micronutrientsPer100.magnesium, 90);
+  assert.equal(stored.data().macronutrientsPer100.proteins, 11);
+  assert.equal(stored.data().nutritionSource, 'ciqual');
+  await assertFails(setDoc(
+    doc(db, 'users/user_1/customItems/custom_invalid'),
+    customItemData('custom_invalid', { isAdmin: true })
+  ));
 });
