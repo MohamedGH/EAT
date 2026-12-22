@@ -52,10 +52,15 @@ def numeric(value):
         return None
 
 def classify(groups):
-    text = " ".join(normalize(item) for item in groups if item)
-    if "fruit" in text:
+    group = normalize(groups[0] if groups else "")
+    subgroup = normalize(groups[-1] if groups else "")
+    if "fruit" in subgroup:
         return "fruit"
-    if "legume" in text or "legumineuse" in text:
+    if "legume" in subgroup or "legumineuse" in subgroup:
+        return "vegetable"
+    if "fruit" in group and "legume" not in group:
+        return "fruit"
+    if "legume" in group and "fruit" not in group:
         return "vegetable"
     return None
 
@@ -141,6 +146,32 @@ def read_ciqual():
         nutriments = {}
         for key, item in nutrition.items():
             target = aliases.get(key)
+            label = normalize(item.get("sourceLabel", key))
+            if not target:
+                if "energie" in label and "kcal" in label:
+                    target = "energy-kcal_100g"
+                elif label.startswith("proteines"):
+                    target = "proteins_100g"
+                elif label.startswith("glucides"):
+                    target = "carbohydrates_100g"
+                elif label.startswith("lipides"):
+                    target = "fat_100g"
+                elif label.startswith("sucres") and "alcool" not in label:
+                    target = "sugars_100g"
+                elif "fibres" in label and "alimentaires" in label:
+                    target = "fiber_100g"
+                elif label.startswith("sel"):
+                    target = "salt_100g"
+                else:
+                    mineral_aliases = {
+                        "calcium": "calcium_100g", "magnesium": "magnesium_100g",
+                        "potassium": "potassium_100g", "sodium": "sodium_100g",
+                        "phosphore": "phosphorus_100g", "fer": "iron_100g",
+                        "zinc": "zinc_100g", "cuivre": "copper_100g",
+                        "manganese": "manganese_100g", "iode": "iodine_100g",
+                        "selenium": "selenium_100g",
+                    }
+                    target = next((value for prefix, value in mineral_aliases.items() if label.startswith(prefix)), None)
             if target:
                 nutriments[target] = item["value"]
         food = {
