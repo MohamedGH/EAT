@@ -1003,6 +1003,7 @@ export function useNutritionStore() {
       const updated = { dailyCalorieGoal: calorieGoal, dailyHydrationGoalMl: hydrationGoal };
       if (!user) {
         setSettings(updated);
+        writeLocalJson(STORAGE_SETTINGS_KEY, updated);
         return null;
       }
 
@@ -1018,6 +1019,7 @@ export function useNutritionStore() {
           { merge: true }
         );
         setSettings(updated);
+        writeLocalJson(STORAGE_SETTINGS_KEY, updated);
         return null;
       } catch (error) {
         return reportFirestoreError(error, OperationType.WRITE, path);
