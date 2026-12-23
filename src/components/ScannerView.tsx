@@ -83,6 +83,8 @@ function mapProduct(product: FoodProduct): CatalogItem {
     nutritionSource: product.nutritionSource,
     nutritionSourceReference: product.sourceReference,
     nutritionRetrievedAt: product.retrievedAt,
+    ...(product.image_url ? { imageUrl: product.image_url } : {}),
+    ...(product.code ? { sourceProductCode: product.code } : {}),
     ...(Object.keys(micronutrientsPer100 ?? {}).length ? { micronutrientsPer100 } : {}),
     ...(Object.keys(macronutrientsPer100 ?? {}).length ? { macronutrientsPer100 } : {}),
     ...(Object.keys(additionalNutrientsPer100).length ? { additionalNutrientsPer100 } : {}),
@@ -193,7 +195,9 @@ export function ScannerView({ onAddToJournal, onAddToCatalog }: ScannerViewProps
     try {
       const product = await lookupBarcode(code,event=>trace(event.stage,event.message,event.level,event.details));
       setSelected(product);
+      setCatalogSaved(false);
       setBarcode(code);trace('barcode',`Produit identifié : ${product.product_name_fr||product.product_name||'sans nom'} (${product.nutritionSource})`,'success');
+      await persistProductToCatalog(product);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Recherche impossible.');
     } finally { setBusy(false); }
@@ -289,21 +293,41 @@ export function ScannerView({ onAddToJournal, onAddToCatalog }: ScannerViewProps
     }
   };
 
-  const chooseProduct = (product: FoodProduct) => { setSelected(product); setCatalogSaved(false); };
+  const persistProductToCatalog = async (product: FoodProduct) => {
+    const energy = nutrient(product.nutriments, 'energy-kcal_100g', 'energy-kcal_value')
+      ?? ((nutrient(product.nutriments, 'energy_100g') ?? Number.NaN) / 4.184);
+    if (!Number.isFinite(energy)) {
+      trace('catalogue', 'Produit identifié mais non enregistré : énergie absente.', 'warning');
+      return;
+    }
+    setCatalogSaving(true);
+    try {
+      const error = await onAddToCatalog(mapProduct(product));
+      if (error) {
+        trace('catalogue', 'Échec de l’ajout automatique au catalogue', 'error', error);
+        setError(error);
+        return;
+      }
+      setCatalogSaved(true);
+      trace('catalogue', `Ajout automatique au catalogue : ${product.product_name_fr || product.product_name || 'produit'}`, 'success');
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'Enregistrement automatique impossible.';
+      trace('catalogue', 'Échec de l’ajout automatique au catalogue', 'error', message);
+      setError(message);
+    } finally { setCatalogSaving(false); }
+  };
+  const chooseProduct = (product: FoodProduct) => {
+    setSelected(product);
+    setCatalogSaved(false);
+    void persistProductToCatalog(product);
+  };
   const updateSelectedNutrient = (key: string, rawValue: string) => {
     setSelected(current => current ? { ...current, nutriments: updateLabelNutrient(current.nutriments ?? {}, key, rawValue) } : current);
   };
   const saveSelectedToCatalog = async () => {
     if (!selected || catalogSaving || catalogSaved) return;
-    const energy = nutrient(selected.nutriments, 'energy-kcal_100g', 'energy-kcal_value') ?? ((nutrient(selected.nutriments, 'energy_100g') ?? Number.NaN) / 4.184);
-    if (!Number.isFinite(energy)) { setError('Valeur énergétique absente : impossible d’enregistrer ce produit au catalogue.'); return; }
-    setCatalogSaving(true); setError(null);
-    try {
-      const error = await onAddToCatalog(mapProduct(selected));
-      if (error) { setError(error); trace('catalogue', 'Échec de l’enregistrement du produit au catalogue', 'error', error); return; }
-      setCatalogSaved(true); trace('catalogue', `Produit ajouté au catalogue personnel : ${selected.product_name_fr || selected.product_name || 'produit'}`, 'success');
-    } catch (reason) { const message = reason instanceof Error ? reason.message : 'Impossible d’ajouter ce produit au catalogue.'; setError(message); trace('catalogue', 'Échec de l’enregistrement au catalogue', 'error', message); }
-    finally { setCatalogSaving(false); }
+    setError(null);
+    await persistProductToCatalog(selected);
   };
   const addSelected = () => {
     if (!selected) return;
