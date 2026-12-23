@@ -67,6 +67,8 @@ export interface CatalogItem {
   unitLabel: string;
   defaultWeightPerUnit: number;
   kcalPer100: number;
+  imageUrl?: string;
+  sourceProductCode?: string;
   nutritionSource?: 'openfoodfacts' | 'ciqual' | 'usda' | 'manual_label';
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
