@@ -231,6 +231,8 @@ export interface NewCustomItemPayload {
   unitLabel: string;
   defaultWeightPerUnit: number;
   kcalPer100: number;
+  imageUrl?: string;
+  sourceProductCode?: string;
   nutritionSource?: CatalogItem['nutritionSource'];
   nutritionSourceReference?: string;
   nutritionRetrievedAt?: string;
@@ -477,6 +479,8 @@ export function useNutritionStore() {
             unitLabel: String(data.unitLabel),
             defaultWeightPerUnit: Number(data.defaultWeightPerUnit),
             kcalPer100: Number(data.kcalPer100),
+            ...(typeof data.imageUrl === 'string' ? { imageUrl: data.imageUrl } : {}),
+            ...(typeof data.sourceProductCode === 'string' ? { sourceProductCode: data.sourceProductCode } : {}),
             ...(data.micronutrientsPer100 && typeof data.micronutrientsPer100 === 'object' ? { micronutrientsPer100: data.micronutrientsPer100 as CatalogItem['micronutrientsPer100'] } : {}),
             ...(data.macronutrientsPer100 && typeof data.macronutrientsPer100 === 'object' ? { macronutrientsPer100: data.macronutrientsPer100 as CatalogItem['macronutrientsPer100'] } : {}),
             ...(data.additionalNutrientsPer100 && typeof data.additionalNutrientsPer100 === 'object' ? { additionalNutrientsPer100: data.additionalNutrientsPer100 as Record<string, number> } : {}),
@@ -877,10 +881,13 @@ export function useNutritionStore() {
         return { error: err };
       }
 
-      const id = generateSafeId('item');
+      const stableSourceId = normalized.sourceProductCode
+        ? `scan_${(normalized.nutritionSource || 'product').replace(/[^a-zA-Z0-9_-]/g, '_')}_${normalized.sourceProductCode.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100)}`
+        : null;
+      const id = stableSourceId || generateSafeId('item');
       const created: CatalogItem = { id, ...normalized, isCustom: true };
       if (!user) {
-        setCustomItems((previous) => [created, ...previous]);
+        setCustomItems((previous) => [created, ...previous.filter((item) => item.id !== id)]);
         return { error: null, item: created };
       }
 
@@ -892,7 +899,7 @@ export function useNutritionStore() {
           ...normalized,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-        });
+        }, { merge: true });
         return { error: null, item: created };
       } catch (error) {
         const message = reportFirestoreError(error, OperationType.CREATE, path);
