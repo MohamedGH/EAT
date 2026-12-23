@@ -445,6 +445,8 @@ export default function App() {
                   unitLabel: item.unitLabel,
                   defaultWeightPerUnit: item.defaultWeightPerUnit,
                   kcalPer100: item.kcalPer100,
+                  ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+                  ...(item.sourceProductCode ? { sourceProductCode: item.sourceProductCode } : {}),
                   ...(item.nutritionSource ? { nutritionSource: item.nutritionSource } : {}),
                   ...(item.nutritionSourceReference ? { nutritionSourceReference: item.nutritionSourceReference } : {}),
                   ...(item.nutritionRetrievedAt ? { nutritionRetrievedAt: item.nutritionRetrievedAt } : {}),
