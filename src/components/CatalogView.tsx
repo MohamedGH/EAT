@@ -156,9 +156,13 @@ export function CatalogView({
                   return (
                     <article key={item.id} className="group flex min-w-0 flex-col rounded-[1.35rem] border border-[#edf0e8] bg-[#fffefa] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-[#d3e2ca] hover:shadow-[0_12px_28px_rgba(27,65,43,.08)]">
                       <div className="flex items-start gap-3">
-                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-[#edf4e8] text-[#286444]'}`}>
-                          {isDrink ? <Droplets className="h-5 w-5" /> : <Utensils className="h-5 w-5" />}
-                        </span>
+                        {item.imageUrl ? (
+                          <img src={item.imageUrl} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="h-14 w-14 shrink-0 rounded-xl border border-[#edf0e8] bg-white object-contain p-1" />
+                        ) : (
+                          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] ${isDrink ? 'bg-sky-50 text-sky-700' : 'bg-[#edf4e8] text-[#286444]'}`}>
+                            {isDrink ? <Droplets className="h-5 w-5" /> : <Utensils className="h-5 w-5" />}
+                          </span>
+                        )}
                         <div className="min-w-0 flex-1">
                           <h3 className="truncate text-[13px] font-bold text-[#263b2d]">{item.name}</h3>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
